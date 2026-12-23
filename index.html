@@ -1,0 +1,4307 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ea">
+<title>Paper Box – zaber územie!</title>
+<style>
+  :root {
+    --s: min(calc(100vh / 720), calc(100vw / 1280));
+    --pink: #ff2e63;
+    --ink: #0f1530;
+    --paper: #f4f1ea;
+    --amber: #ffc233;
+    --muted: #c7cfe6;
+    --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--paper); font-family: var(--font);
+  }
+  body { position: fixed; left: 0; top: 0; right: 0; bottom: 0; }
+  #game {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    display: block; background: var(--paper); outline: none;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #ui {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    pointer-events: none; color: #fff; overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+  }
+  .screen {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(20 * var(--s));
+    background: radial-gradient(120% 95% at 50% 42%, rgba(13, 19, 42, 0.64), rgba(7, 11, 26, 0.9));
+    animation: screen-in 0.22s ease-out;
+  }
+  .screen.off { display: none; }
+  @keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ---------- logo v menu ---------- */
+  .logo { text-align: center; line-height: 0.92; transform: rotate(-2deg); margin-bottom: calc(20 * var(--s)); }
+  .logo-top {
+    font-size: calc(44 * var(--s)); font-weight: 900;
+    letter-spacing: 0.24em; text-indent: 0.24em; color: #fff;
+  }
+  .logo-box {
+    display: inline-block; margin-top: calc(8 * var(--s));
+    padding: calc(2 * var(--s)) calc(32 * var(--s)) calc(10 * var(--s));
+    font-size: calc(98 * var(--s)); font-weight: 900; letter-spacing: 0.05em; color: #fff;
+    background: linear-gradient(160deg, #ff6a90 0%, #ff2e63 45%, #dd1b52 100%);
+    border-radius: calc(20 * var(--s));
+    box-shadow: 0 calc(10 * var(--s)) 0 #b3123a, 0 calc(26 * var(--s)) calc(44 * var(--s)) rgba(0, 0, 0, 0.45);
+    transform: skewX(-6deg);
+  }
+  .logo-sub {
+    margin-top: calc(22 * var(--s)); font-size: calc(18 * var(--s)); font-weight: 800;
+    letter-spacing: 0.34em; text-indent: 0.34em; color: #ffb3c6;
+  }
+  .lead {
+    max-width: calc(780 * var(--s)); margin: 0 0 calc(24 * var(--s));
+    text-align: center; font-size: calc(19 * var(--s)); line-height: 1.45; color: #d5dcf0;
+  }
+
+  /* ---------- ponuky ---------- */
+  .menu {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; align-items: center; gap: calc(10 * var(--s));
+  }
+  .menu li {
+    position: relative; padding: calc(9 * var(--s)) calc(40 * var(--s));
+    font-size: calc(27 * var(--s)); font-weight: 800; color: #dfe5f5;
+    border-radius: 999px; border: calc(2 * var(--s)) solid transparent;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s, transform 0.12s, box-shadow 0.12s;
+  }
+  .menu li.sel {
+    background: #fff; color: var(--ink); transform: scale(1.05);
+    box-shadow: 0 calc(8 * var(--s)) calc(24 * var(--s)) rgba(0, 0, 0, 0.4);
+  }
+  .menu li.sel::before {
+    content: "\25B8"; position: absolute; left: calc(12 * var(--s));
+    color: var(--pink); font-weight: 900;
+  }
+  .best {
+    margin-top: calc(20 * var(--s)); min-height: calc(24 * var(--s));
+    font-size: calc(19 * var(--s)); font-weight: 800; letter-spacing: 0.08em; color: var(--amber);
+  }
+  .foot {
+    position: absolute; bottom: calc(20 * var(--s)); left: 0; right: 0;
+    text-align: center; font-size: calc(16 * var(--s)); color: #93a0c4; letter-spacing: 0.04em;
+  }
+
+  /* ---------- karty (pomocník, pauza, koniec kola) ---------- */
+  .card {
+    width: 100%; max-width: calc(1080 * var(--s));
+    padding: calc(26 * var(--s)) calc(42 * var(--s)) calc(26 * var(--s));
+    text-align: center;
+    background: linear-gradient(180deg, rgba(22, 30, 66, 0.97), rgba(13, 19, 44, 0.97));
+    border: calc(1.5 * var(--s)) solid rgba(255, 255, 255, 0.14);
+    border-radius: calc(26 * var(--s));
+    box-shadow: 0 calc(24 * var(--s)) calc(60 * var(--s)) rgba(0, 0, 0, 0.5);
+  }
+  .card-narrow { max-width: calc(720 * var(--s)); }
+  .card h2 {
+    margin: 0 0 calc(8 * var(--s)); font-size: calc(54 * var(--s));
+    font-weight: 900; letter-spacing: 0.04em; line-height: 1.05;
+  }
+  .card .menu { margin-top: calc(12 * var(--s)); }
+  .card-foot { margin-top: calc(20 * var(--s)); font-size: calc(17 * var(--s)); color: #9aa6c8; }
+  .kicker {
+    font-size: calc(17 * var(--s)); font-weight: 800; letter-spacing: 0.28em;
+    text-indent: 0.28em; color: #ff8fab; margin-bottom: calc(6 * var(--s));
+  }
+
+  /* ---------- pomocník ---------- */
+  .help-grid {
+    display: grid; grid-template-columns: calc(430 * var(--s)) 1fr;
+    gap: calc(30 * var(--s)); text-align: left; margin-top: calc(16 * var(--s));
+  }
+  .help-col h3 {
+    margin: 0 0 calc(12 * var(--s)); font-size: calc(17 * var(--s));
+    letter-spacing: 0.18em; color: #ff8fab; text-transform: uppercase;
+  }
+  .keys {
+    display: grid; grid-template-columns: auto 1fr;
+    gap: calc(10 * var(--s)) calc(14 * var(--s)); align-items: center;
+    font-size: calc(17 * var(--s)); color: #d5dcf0; line-height: 1.25;
+  }
+  .key {
+    display: inline-block; background: #fff; color: var(--ink);
+    font-weight: 800; font-size: calc(15 * var(--s));
+    padding: calc(3 * var(--s)) calc(10 * var(--s)); margin: calc(1 * var(--s)) 0;
+    border-radius: calc(8 * var(--s)); box-shadow: 0 calc(3 * var(--s)) 0 #aab3cf;
+    white-space: nowrap; text-align: center;
+  }
+  .rules {
+    margin: 0; padding: 0 0 0 calc(20 * var(--s));
+    font-size: calc(17 * var(--s)); line-height: 1.42; color: #d5dcf0;
+  }
+  .rules li { margin-bottom: calc(8 * var(--s)); }
+  .rules li::marker { color: var(--pink); }
+  .rules b { color: #fff; }
+
+  /* ---------- koniec kola ---------- */
+  #ro-card.win h2 { color: var(--amber); text-shadow: 0 calc(4 * var(--s)) 0 rgba(0, 0, 0, 0.35); }
+  #ro-card.lose h2 { color: #fff; }
+  #ro-sub {
+    font-size: calc(21 * var(--s)); color: #d5dcf0;
+    margin: calc(4 * var(--s)) 0 calc(14 * var(--s)); line-height: 1.4;
+  }
+  .record {
+    display: inline-block; padding: calc(6 * var(--s)) calc(22 * var(--s));
+    border-radius: 999px; margin-bottom: calc(10 * var(--s));
+    background: linear-gradient(90deg, #ffc233, #ff9f1a); color: #3a2400;
+    font-weight: 900; font-size: calc(19 * var(--s)); letter-spacing: 0.06em;
+  }
+  .record.off { display: none; }
+
+  /* ---------- ovládací panel na obrazovke (pre TV Bro s virtuálnym kurzorom) ---------- */
+  #pad { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+  #pad.off { display: none; }
+  .pad-dpad {
+    position: absolute; left: calc(24 * var(--s)); bottom: calc(24 * var(--s));
+    width: calc(246 * var(--s)); height: calc(246 * var(--s));
+  }
+  .pad-btn {
+    position: absolute; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(15, 21, 48, 0.74); border: calc(2 * var(--s)) solid rgba(255, 255, 255, 0.3);
+    border-radius: calc(18 * var(--s)); color: #fff; font-weight: 900;
+    font-size: calc(32 * var(--s)); line-height: 1;
+    box-shadow: 0 calc(6 * var(--s)) calc(16 * var(--s)) rgba(0, 0, 0, 0.25);
+    transition: background 0.08s, transform 0.08s;
+  }
+  .pad-btn.hit { background: var(--pink); border-color: #fff; transform: scale(0.93); }
+  .pad-dpad .pad-btn { width: calc(78 * var(--s)); height: calc(78 * var(--s)); }
+  .pad-up { left: calc(84 * var(--s)); top: 0; }
+  .pad-left { left: 0; top: calc(84 * var(--s)); }
+  .pad-right { left: calc(168 * var(--s)); top: calc(84 * var(--s)); }
+  .pad-down { left: calc(84 * var(--s)); top: calc(168 * var(--s)); }
+  .pad-pause {
+    right: calc(24 * var(--s)); bottom: calc(24 * var(--s));
+    width: calc(128 * var(--s)); height: calc(78 * var(--s)); border-radius: 999px;
+  }
+  .pad-pause .pp-ico { font-size: calc(26 * var(--s)); letter-spacing: -0.04em; }
+  .pad-pause .pp-txt { margin-top: calc(3 * var(--s)); font-size: calc(13 * var(--s)); letter-spacing: 0.18em; font-weight: 800; }
+
+  /* ---------- tip v pomocníkovi ---------- */
+  .tip {
+    margin-top: calc(14 * var(--s)); padding: calc(10 * var(--s)) calc(16 * var(--s));
+    border-radius: calc(14 * var(--s)); text-align: left;
+    background: rgba(255, 46, 99, 0.15); border: calc(1 * var(--s)) solid rgba(255, 46, 99, 0.4);
+    font-size: calc(16 * var(--s)); line-height: 1.42; color: #ffe0e8;
+  }
+  .tip b { color: #fff; }
+
+  /* ---------- toast ---------- */
+  #toast {
+    position: absolute; left: 50%; bottom: calc(74 * var(--s));
+    transform: translate(-50%, calc(10 * var(--s)));
+    background: rgba(15, 21, 48, 0.94); color: #fff;
+    font-size: calc(21 * var(--s)); font-weight: 700;
+    padding: calc(10 * var(--s)) calc(26 * var(--s));
+    border-radius: 999px; border: calc(1 * var(--s)) solid rgba(255, 255, 255, 0.14);
+    opacity: 0; transition: opacity 0.18s, transform 0.18s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Paper Box – hra"></canvas>
+
+<div id="ui">
+  <section id="scr-menu" class="screen">
+    <div class="logo">
+      <div class="logo-top">PAPER</div>
+      <div class="logo-box">BOX</div>
+      <div class="logo-sub">ZABER ČO NAJVIAC ÚZEMIA!</div>
+    </div>
+    <p class="lead">Vyjdi zo svojho územia, obkľúč ho svojou stopou a vráť sa domov. Kto ti šliapne na stopu, príde o všetko!</p>
+    <ul class="menu" id="menu-main"></ul>
+    <div class="best" id="menu-best"></div>
+    <div class="foot">&#8593; &#8595; výber &nbsp;·&nbsp; OK potvrdenie &nbsp;·&nbsp; &#8592; &#8594; zmena</div>
+  </section>
+
+  <section id="scr-help" class="screen off">
+    <div class="card">
+      <h2>AKO HRAŤ</h2>
+      <div class="help-grid">
+        <div class="help-col">
+          <h3>Ovládanie</h3>
+          <div class="keys">
+            <div><span class="key">&#8593;</span> <span class="key">&#8595;</span> <span class="key">&#8592;</span> <span class="key">&#8594;</span></div>
+            <div>otáčanie smeru (aj W A S D)</div>
+            <div><span class="key">OK</span> <span class="key">Enter</span> <span class="key">Space</span></div>
+            <div>štart · pauza · pokračovať</div>
+            <div><span class="key">P</span> <span class="key">Esc</span></div>
+            <div>pauza / pokračovať</div>
+            <div><span class="key">R</span></div>
+            <div>reštart kola (v pauze)</div>
+            <div><span class="key">M</span></div>
+            <div>zvuk zapnúť / vypnúť</div>
+            <div><span class="key">Gamepad</span></div>
+            <div>krížik / páčka, A = OK, Start = pauza</div>
+            <div><span class="key">Myš / dotyk</span></div>
+            <div>klik / ťuknutie = OK, potiahnutie = smer</div>
+          </div>
+        </div>
+        <div class="help-col">
+          <h3>Pravidlá</h3>
+          <ul class="rules">
+            <li><b>Na svojom území si v bezpečí.</b> Keď z neho vyjdeš, ťahá sa za tebou farebná stopa.</li>
+            <li><b>Vráť sa na svoje územie</b> a stopa sa uzavrie – všetko, čo si obkľúčil, je tvoje.</li>
+            <li><b>Vlastná stopa ťa zabije.</b> Keď prejdeš po cudzej stope, zomrie jej majiteľ.</li>
+            <li><b>Smrť ťa pripraví o celé územie</b> – po chvíli sa ožiješ na novom mieste.</li>
+            <li><b>Kto prvý dosiahne cieľ</b> (70 % mapy, v ďalších kolách viac), vyhráva kolo. Každé kolo je ťažšie.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="tip"><b>TV Bro na Mi Boxe:</b> podrž <span class="key">OK</span> a vyber ikonu <span class="key">D-pad</span> (Direct navigation) – šípky potom ovládajú hru priamo. Bez toho hýb kurzorovou bodkou a <b>klikaj</b> na šípky vľavo dole alebo na stranu obrazovky podľa smeru; pauza je tlačidlo vpravo dole.</div>
+      <div class="card-foot"><span class="key">OK</span> späť do menu</div>
+    </div>
+  </section>
+
+  <section id="scr-pause" class="screen off">
+    <div class="card card-narrow">
+      <div class="kicker" id="pause-kicker">KOLO 1</div>
+      <h2>PAUZA</h2>
+      <ul class="menu" id="menu-pause"></ul>
+      <div class="card-foot"><span class="key">OK</span> pokračovať &nbsp;·&nbsp; <span class="key">R</span> reštart kola</div>
+    </div>
+  </section>
+
+  <section id="scr-roundover" class="screen off">
+    <div class="card card-narrow" id="ro-card">
+      <div class="kicker" id="ro-kicker">KONIEC KOLA 1</div>
+      <h2 id="ro-title">VÍŤAZSTVO!</h2>
+      <p id="ro-sub"></p>
+      <div class="record off" id="ro-record">NOVÝ REKORD</div>
+      <ul class="menu" id="menu-roundover"></ul>
+      <div class="card-foot"><span class="key">OK</span> pokračovať</div>
+    </div>
+  </section>
+
+  <div id="pad" class="off" aria-hidden="true">
+    <div class="pad-dpad">
+      <div class="pad-btn pad-up" data-pad="up">&#9650;</div>
+      <div class="pad-btn pad-left" data-pad="left">&#9664;</div>
+      <div class="pad-btn pad-right" data-pad="right">&#9654;</div>
+      <div class="pad-btn pad-down" data-pad="down">&#9660;</div>
+    </div>
+    <div class="pad-btn pad-pause" data-pad="pause">
+      <span class="pp-ico">&#10074;&#10074;</span><span class="pp-txt">PAUZA</span>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+/* ===================== config.js ===================== */
+/* Paper Box – konfigurácia a pomocné funkcie (zdieľané všetkými modulmi) */
+(function (root) {
+  'use strict';
+  var PB = root.PB = root.PB || {};
+
+  PB.CONFIG = {
+    GRID: 120,                    // počet buniek na stranu mapy (120 x 120)
+    HUMAN_ID: 1,                  // id hráča (človek má vždy id 1)
+    BOT_COUNT: 7,                 // počet botov v 1. kole
+    MAX_BOTS: 9,                  // maximálny počet botov
+    HUMAN_BLOB: 5,                // 5x5 buniek na štarte
+    BOT_BLOB_MIN: 4,
+    BOT_BLOB_MAX: 6,
+    HUMAN_SPEED: 9.2,             // bunky za sekundu
+    BOT_SPEED_BASE: 8.0,
+    BOT_SPEED_PER_ROUND: 0.22,
+    BOT_SPEED_MAX: 9.4,
+    TARGET_PCT: 0.70,             // cieľ: podiel mapy potrebný na výhru v kole
+    TARGET_PCT_PER_ROUND: 0.02,
+    TARGET_PCT_MAX: 0.80,
+    RESPAWN_HUMAN: 1.5,           // sekundy čakania na oživenie
+    RESPAWN_BOT_MIN: 2.2,
+    RESPAWN_BOT_MAX: 5.0,
+    SPAWN_MARGIN: 3,              // odstup štartovacej plochy od okraja mapy (bunky)
+    SPAWN_MIN_DIST_HUMAN: 0.24,   // min. vzdialenosť štartu od iných hráčov (podiel z GRID)
+    SPAWN_MIN_DIST_BOT: 0.14,
+    MAX_SUBSTEP_MOVE: 0.2,        // max. pohyb hráča v jednom podkroku simulácie (bunky)
+    COLORS: {
+      HUMAN: '#ff2e63',
+      BOTS: ['#2563eb', '#16a34a', '#f59e0b', '#8b5cf6', '#0891b2',
+             '#ea580c', '#c026d3', '#65a30d', '#475569']
+    },
+    BOT_NAMES: ['Blesk', 'Líška', 'Pixel', 'Kubo', 'Mika', 'Rex', 'Nika', 'Bobo', 'Zorka', 'Dami']
+  };
+
+  // Parametre kola podľa čísla kola (obtiažnosť rastie)
+  PB.CONFIG.roundOptions = function (round) {
+    var c = PB.CONFIG;
+    round = Math.max(1, Math.floor(round || 1));
+    return {
+      round: round,
+      botCount: Math.min(c.BOT_COUNT + (round - 1), c.MAX_BOTS),
+      targetPct: Math.min(c.TARGET_PCT + (round - 1) * c.TARGET_PCT_PER_ROUND, c.TARGET_PCT_MAX),
+      botSpeed: Math.min(c.BOT_SPEED_BASE + (round - 1) * c.BOT_SPEED_PER_ROUND, c.BOT_SPEED_MAX)
+    };
+  };
+
+  PB.FONT = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+  // Deterministický generátor náhodných čísel (mulberry32) -> vracia [0, 1)
+  PB.rng = function (seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  PB.util = {
+    clamp: function (v, a, b) { return v < a ? a : (v > b ? b : v); },
+    lerp: function (a, b, t) { return a + (b - a) * t; },
+    wrap: function (v, n) { v = v % n; return v < 0 ? v + n : v; },
+    // najkratší rozdiel na toruse (vráti v rozsahu [-n/2, n/2))
+    wrapDelta: function (d, n) { return ((d + n / 2) % n + n) % n - n / 2; },
+    // vzdialenosť dvoch bodov na toruse
+    wrapDist: function (ax, ay, bx, by, n) {
+      var dx = PB.util.wrapDelta(ax - bx, n), dy = PB.util.wrapDelta(ay - by, n);
+      return Math.sqrt(dx * dx + dy * dy);
+    },
+    dirs: {
+      up: { x: 0, y: -1 },
+      down: { x: 0, y: 1 },
+      left: { x: -1, y: 0 },
+      right: { x: 1, y: 0 }
+    },
+    isDir: function (d) { return d === 'up' || d === 'down' || d === 'left' || d === 'right'; },
+    // '72,4 %' – slovenské desatinné číslo
+    pctText: function (frac) { return (frac * 100).toFixed(1).replace('.', ',') + ' %'; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===================== core.js ===================== */
+/* Paper Box – simulácia (herné pravidlá). Žiadne DOM/AI/sound závislosti. */
+(function (root) {
+  'use strict';
+  var PB = root.PB = root.PB || {};
+
+  var DIRS = {
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 }
+  };
+  var DIR_LIST = ['up', 'down', 'left', 'right'];
+  var OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+  function isDir(d) {
+    return d === 'up' || d === 'down' || d === 'left' || d === 'right';
+  }
+
+  function defaultOptions(round) {
+    var c = PB.CONFIG;
+    var ro = c.roundOptions(round);
+    return {
+      seed: 12345,
+      round: ro.round,
+      size: c.GRID,
+      botCount: ro.botCount,
+      targetPct: ro.targetPct,
+      botSpeed: ro.botSpeed,
+      humanSpeed: c.HUMAN_SPEED,
+      humanBlob: c.HUMAN_BLOB,
+      botBlobMin: c.BOT_BLOB_MIN,
+      botBlobMax: c.BOT_BLOB_MAX,
+      respawnHuman: c.RESPAWN_HUMAN,
+      respawnBotMin: c.RESPAWN_BOT_MIN,
+      respawnBotMax: c.RESPAWN_BOT_MAX,
+      spawnMinDistHuman: c.SPAWN_MIN_DIST_HUMAN,
+      spawnMinDistBot: c.SPAWN_MIN_DIST_BOT,
+      spawnMargin: c.SPAWN_MARGIN
+    };
+  }
+
+  function createGame(userOptions) {
+    var initial = userOptions || {};
+    var startRound = Math.max(1, Math.floor(initial.round || 1));
+    var options = defaultOptions(startRound);
+    Object.assign(options, initial);
+    options.round = startRound;
+
+    var game = {};
+    var events = [];
+    var rng = PB.rng(options.seed);
+    var compLabels = null;
+    var bfsQueue = null;
+    var oldCells = null;
+    var newCells = null;
+    var flags = null;
+    var unwrappedX = null;
+    var unwrappedY = null;
+
+    game.options = options;
+    game.N = PB.CONFIG.GRID;
+    game.round = 1;
+    game.state = 'playing';
+    game.winnerId = 0;
+    game.elapsed = 0;
+    game.players = [];
+    game.grid = new Uint8Array(0);
+    game.trailOwner = new Uint8Array(0);
+    game.gridVersion = 0;
+
+    function emit(ev) { events.push(ev); }
+
+    function cellAt(x, y) {
+      var N = game.N;
+      var cx = Math.floor(x) % N;
+      if (cx < 0) cx += N;
+      var cy = Math.floor(y) % N;
+      if (cy < 0) cy += N;
+      return cy * N + cx;
+    }
+
+    // ---------- štartovacie plochy (blob) ----------
+
+    function anyOtherTooClose(p, cx, cy, minDist) {
+      var N = game.N, ps = game.players;
+      for (var i = 0; i < ps.length; i++) {
+        var q = ps[i];
+        if (q === p || !q.alive) continue;
+        if (PB.util.wrapDist(cx, cy, q.x, q.y, N) < minDist) return true;
+      }
+      return false;
+    }
+
+    // celý blob + okolie do vzdialenosti 2 bunky (štvorec zväčšený o 2, orež v rámci mapy)
+    function blobAreaFree(tx, ty, w, h) {
+      var N = game.N, grid = game.grid, to = game.trailOwner;
+      if (tx < 0 || ty < 0 || w < 1 || h < 1 || tx + w > N || ty + h > N) return false;
+      var x0 = tx - 2; if (x0 < 0) x0 = 0;
+      var y0 = ty - 2; if (y0 < 0) y0 = 0;
+      var x1 = tx + w - 1 + 2; if (x1 > N - 1) x1 = N - 1;
+      var y1 = ty + h - 1 + 2; if (y1 > N - 1) y1 = N - 1;
+      for (var yy = y0; yy <= y1; yy++) {
+        var row = yy * N;
+        for (var xx = x0; xx <= x1; xx++) {
+          var c = row + xx;
+          if (grid[c] !== 0 || to[c] !== 0) return false;
+        }
+      }
+      return true;
+    }
+
+    function drawBlobSize(p) {
+      if (!p.isBot) {
+        var hs = Math.floor(options.humanBlob);
+        return hs >= 1 ? hs : 1;
+      }
+      var lo = Math.max(1, Math.floor(options.botBlobMin));
+      var hi = Math.max(lo, Math.floor(options.botBlobMax));
+      return lo + Math.floor(rng() * (hi - lo + 1));
+    }
+
+    // 400 pokusov s podmienkou vzdialenosti, potom 400 bez nej; inak null
+    function chooseBlob(p, minDist) {
+      var N = game.N;
+      var size = drawBlobSize(p);
+      var w = size, h = size;
+      if (w > N || h > N) return null;
+      var M = Math.floor(options.spawnMargin);
+      if (!(M >= 0)) M = 0;
+      var loX = M, hiX = N - M - w;
+      var loY = M, hiY = N - M - h;
+      // poistka pri extrémnych nastaveniach (blob sa musí zmestiť do mapy)
+      if (hiX < loX) { loX = 0; hiX = N - w; }
+      if (hiY < loY) { loY = 0; hiY = N - h; }
+      var spanX = hiX - loX + 1, spanY = hiY - loY + 1;
+      var attempt, tx, ty, cx, cy;
+      for (attempt = 0; attempt < 400; attempt++) {
+        tx = loX + Math.floor(rng() * spanX);
+        ty = loY + Math.floor(rng() * spanY);
+        if (!blobAreaFree(tx, ty, w, h)) continue;
+        cx = tx + w / 2;
+        cy = ty + h / 2;
+        if (anyOtherTooClose(p, cx, cy, minDist)) continue;
+        return { tx: tx, ty: ty, w: w, h: h };
+      }
+      for (attempt = 0; attempt < 400; attempt++) {
+        tx = loX + Math.floor(rng() * spanX);
+        ty = loY + Math.floor(rng() * spanY);
+        if (!blobAreaFree(tx, ty, w, h)) continue;
+        return { tx: tx, ty: ty, w: w, h: h };
+      }
+      return null;
+    }
+
+    function spawnPlayer(p, isRespawn) {
+      var N = game.N;
+      var minDist = (p.isBot ? options.spawnMinDistBot : options.spawnMinDistHuman) * N;
+      var spot = chooseBlob(p, minDist);
+      if (!spot) return false;
+      var tx = spot.tx, ty = spot.ty, w = spot.w, h = spot.h;
+      var grid = game.grid;
+      for (var yy = ty; yy < ty + h; yy++) {
+        var row = yy * N;
+        for (var xx = tx; xx < tx + w; xx++) grid[row + xx] = p.id;
+      }
+      p.x = tx + w / 2;
+      p.y = ty + h / 2;
+      p.territory = w * h;
+      p.alive = true;
+      p.respawnTimer = 0;
+      p.trail.length = 0;
+      p.trailStartX = p.x;
+      p.trailStartY = p.y;
+      p.dir = DIR_LIST[Math.floor(rng() * 4)];
+      p.dirQueue.length = 0;
+      p.curCell = cellAt(p.x, p.y);
+      if (isRespawn) {
+        game.gridVersion++;
+        emit({ type: 'respawn', playerId: p.id, x: p.x, y: p.y });
+      }
+      return true;
+    }
+
+    // ---------- smrť ----------
+
+    function killPlayer(p, by, cause, deathCell) {
+      var N = game.N, grid = game.grid, to = game.trailOwner;
+      var cx = (deathCell % N) + 0.5;
+      var cy = Math.floor(deathCell / N) + 0.5;
+      var tr = p.trail, i;
+      for (i = 0; i < tr.length; i++) to[tr[i]] = 0;
+      tr.length = 0;
+      var lost = 0;
+      for (i = 0; i < grid.length; i++) {
+        if (grid[i] === p.id) { grid[i] = 0; lost++; }
+      }
+      p.territory = 0;
+      p.alive = false;
+      p.deaths++;
+      if (p.isBot) {
+        var rmin = options.respawnBotMin, rmax = options.respawnBotMax;
+        p.respawnTimer = rmin + rng() * (rmax - rmin);
+      } else {
+        p.respawnTimer = options.respawnHuman;
+      }
+      p.dirQueue.length = 0;
+      p.x = cx;
+      p.y = cy;
+      p.curCell = deathCell;
+      p.trailStartX = cx;
+      p.trailStartY = cy;
+      game.gridVersion++;
+      emit({ type: 'death', playerId: p.id, by: by || 0, cause: cause, x: cx, y: cy, lost: lost });
+    }
+
+    // ---------- uzavretie stopy + flood-fill na toruse ----------
+
+    function closeTrail(p, N) {
+      var grid = game.grid, to = game.trailOwner, players = game.players;
+      var id = p.id, trail = p.trail, len = trail.length;
+      var total = N * N;
+      var gained = 0, i, c, prev;
+      // 1. bunky stopy sa stanú územím hráča (súper na ceste stráca bunky)
+      for (i = 0; i < len; i++) {
+        c = trail[i];
+        prev = grid[c];
+        if (prev !== id) {
+          if (prev !== 0) {
+            var oldOwner = players[prev - 1];
+            if (oldOwner) oldOwner.territory--;
+          }
+          grid[c] = id;
+          gained++;
+        }
+        to[c] = 0;
+      }
+      // 2. komponenty (4-susedia na toruse) buniek, ktoré nie sú hráčove
+      compLabels.fill(0);
+      var ncomp = 0;
+      var counts = [];
+      var mins = [];
+      var start, qh, qt, count, minIdx, cell, cxx, cyy, nb;
+      for (start = 0; start < total; start++) {
+        if (grid[start] === id || compLabels[start] !== 0) continue;
+        ncomp++;
+        qh = 0; qt = 0; count = 0; minIdx = start;
+        compLabels[start] = ncomp;
+        bfsQueue[qt++] = start;
+        while (qh < qt) {
+          cell = bfsQueue[qh++];
+          count++;
+          if (cell < minIdx) minIdx = cell;
+          cxx = cell % N;
+          cyy = (cell - cxx) / N;
+          nb = cxx === 0 ? cell + N - 1 : cell - 1;
+          if (grid[nb] !== id && compLabels[nb] === 0) { compLabels[nb] = ncomp; bfsQueue[qt++] = nb; }
+          nb = cxx === N - 1 ? cell - (N - 1) : cell + 1;
+          if (grid[nb] !== id && compLabels[nb] === 0) { compLabels[nb] = ncomp; bfsQueue[qt++] = nb; }
+          nb = cyy === 0 ? cell + (N - 1) * N : cell - N;
+          if (grid[nb] !== id && compLabels[nb] === 0) { compLabels[nb] = ncomp; bfsQueue[qt++] = nb; }
+          nb = cyy === N - 1 ? cell - (N - 1) * N : cell + N;
+          if (grid[nb] !== id && compLabels[nb] === 0) { compLabels[nb] = ncomp; bfsQueue[qt++] = nb; }
+        }
+        counts.push(count);
+        mins.push(minIdx);
+      }
+      // 3. najväčší komponent = vonkajšok (pri zhode najmenší min. index)
+      var outside = 0;
+      if (ncomp > 0) {
+        outside = 1;
+        for (i = 2; i <= ncomp; i++) {
+          if (counts[i - 1] > counts[outside - 1] ||
+              (counts[i - 1] === counts[outside - 1] && mins[i - 1] < mins[outside - 1])) {
+            outside = i;
+          }
+        }
+      }
+      // 4. uzavreté komponenty: neutrálne bunky pripadnú hráčovi, súperove zostávajú
+      var extra = 0;
+      if (outside > 0) {
+        for (i = 0; i < total; i++) {
+          if (compLabels[i] !== 0 && compLabels[i] !== outside && grid[i] === 0) {
+            grid[i] = id;
+            extra++;
+          }
+        }
+      }
+      gained += extra;
+      p.territory += gained;
+      trail.length = 0;
+      p.trailStartX = p.x;
+      p.trailStartY = p.y;
+      game.gridVersion++;
+      var pct = p.territory / total;
+      emit({ type: 'capture', playerId: id, gained: gained, pct: pct, x: p.x, y: p.y });
+      if (pct >= options.targetPct - 1e-9) {
+        game.state = 'roundover';
+        game.winnerId = id;
+        emit({ type: 'roundwin', playerId: id, pct: pct });
+      }
+    }
+
+    // ---------- vstup do bunky ----------
+
+    function processEntry(p, cell, idx) {
+      var N = game.N, grid = game.grid, to = game.trailOwner;
+      var id = p.id;
+      if (grid[cell] === id) {
+        if (p.trail.length > 0) closeTrail(p, N);
+        return;
+      }
+      var tid = to[cell];
+      if (tid === id) {
+        // vlastná stopa
+        killPlayer(p, 0, 'self', cell);
+        return;
+      }
+      if (tid !== 0) {
+        // cudzia stopa -> zomiera jej vlastník
+        var q = game.players[tid - 1];
+        if (q && q.alive) {
+          p.kills++;
+          killPlayer(q, id, 'trail', cellAt(q.x, q.y));
+        } else {
+          to[cell] = 0;
+        }
+      }
+      if (p.trail.length === 0) {
+        // presná (continuous) pozícia v momente prechodu do prvej bunky stopy
+        var dv = DIRS[p.dir];
+        var sx, sy;
+        if (dv.x !== 0) {
+          sx = dv.x > 0 ? Math.floor(unwrappedX[idx]) : Math.ceil(unwrappedX[idx]);
+          sx = PB.util.wrap(sx, N);
+          sy = p.y;
+        } else {
+          sx = p.x;
+          sy = dv.y > 0 ? Math.floor(unwrappedY[idx]) : Math.ceil(unwrappedY[idx]);
+          sy = PB.util.wrap(sy, N);
+        }
+        p.trailStartX = sx;
+        p.trailStartY = sy;
+      }
+      p.trail.push(cell);
+      to[cell] = id;
+    }
+
+    // ---------- jeden podkrok ----------
+
+    function substep(h) {
+      var N = game.N, players = game.players, P = players.length;
+      var i, j, p, dv, nx, ny;
+      // 1. pohyb
+      for (i = 0; i < P; i++) {
+        p = players[i];
+        if (!p.alive) { oldCells[i] = -1; newCells[i] = -1; continue; }
+        if (p.dirQueue.length > 0) p.dir = p.dirQueue.shift();
+        dv = DIRS[p.dir];
+        oldCells[i] = p.curCell;
+        nx = p.x + dv.x * p.speed * h;
+        ny = p.y + dv.y * p.speed * h;
+        unwrappedX[i] = nx;
+        unwrappedY[i] = ny;
+        p.x = PB.util.wrap(nx, N);
+        p.y = PB.util.wrap(ny, N);
+        newCells[i] = cellAt(p.x, p.y);
+      }
+      // 2. čelný stret (rovnaká nová bunka alebo výmena buniek)
+      flags.fill(0);
+      var anyFlag = false;
+      for (i = 0; i < P; i++) {
+        if (oldCells[i] < 0) continue;
+        for (j = i + 1; j < P; j++) {
+          if (oldCells[j] < 0) continue;
+          if (newCells[i] === newCells[j] ||
+              (oldCells[i] === newCells[j] && oldCells[j] === newCells[i] && newCells[i] !== newCells[j])) {
+            flags[i] = 1;
+            flags[j] = 1;
+            anyFlag = true;
+          }
+        }
+      }
+      if (anyFlag) {
+        for (i = 0; i < P; i++) {
+          if (flags[i]) killPlayer(players[i], 0, 'headon', newCells[i]);
+        }
+      }
+      // 3. vstup do bunky
+      for (i = 0; i < P; i++) {
+        p = players[i];
+        if (!p.alive) continue;
+        if (newCells[i] !== p.curCell) {
+          processEntry(p, newCells[i], i);
+          p.curCell = newCells[i];
+          if (game.state !== 'playing') return;
+        }
+      }
+      // 4. časovače oživenia
+      for (i = 0; i < P; i++) {
+        p = players[i];
+        if (p.alive) continue;
+        p.respawnTimer -= h;
+        if (p.respawnTimer <= 0) {
+          if (!spawnPlayer(p, true)) p.respawnTimer = 0.2;
+        }
+      }
+    }
+
+    // ---------- verejné API ----------
+
+    game.update = function (dt) {
+      if (game.state !== 'playing') return;
+      if (!(dt > 0)) return;
+      if (dt > 0.25) dt = 0.25;
+      var players = game.players, P = players.length, i;
+      game.elapsed += dt;
+      var maxSpeed = 0;
+      for (i = 0; i < P; i++) {
+        if (players[i].alive && players[i].speed > maxSpeed) maxSpeed = players[i].speed;
+      }
+      var n = 1;
+      if (maxSpeed > 0) {
+        n = Math.ceil(maxSpeed * dt / PB.CONFIG.MAX_SUBSTEP_MOVE);
+        if (!(n >= 1)) n = 1;
+      }
+      var h = dt / n;
+      for (i = 0; i < n; i++) {
+        if (game.state !== 'playing') break;
+        substep(h);
+      }
+    };
+
+    game.setDirection = function (playerOrId, dir) {
+      if (game.state !== 'playing') return;
+      if (!isDir(dir)) return;
+      var p = null;
+      if (typeof playerOrId === 'number') {
+        p = game.players[playerOrId - 1] || null;
+      } else if (playerOrId && typeof playerOrId === 'object') {
+        p = game.players[playerOrId.id - 1] || null;
+        if (p !== playerOrId) p = null;
+      }
+      if (!p || !p.alive) return;
+      var q = p.dirQueue;
+      var ref = q.length > 0 ? q[q.length - 1] : p.dir;
+      if (dir === ref || OPPOSITE[ref] === dir) return;
+      if (q.length >= 2) return;
+      q.push(dir);
+    };
+
+    game.drainEvents = function () {
+      var out = events;
+      events = [];
+      return out;
+    };
+
+    game.reset = function (overrides) {
+      overrides = overrides || {};
+      var prevRound = Math.max(1, Math.floor(options.round || 1));
+      var newRound = overrides.round !== undefined
+        ? Math.max(1, Math.floor(overrides.round || 1))
+        : prevRound;
+      var roundChanged = newRound !== prevRound;
+      Object.assign(options, overrides);
+      options.round = newRound;
+      if (roundChanged &&
+          overrides.botCount === undefined &&
+          overrides.targetPct === undefined &&
+          overrides.botSpeed === undefined) {
+        var ro = PB.CONFIG.roundOptions(newRound);
+        options.botCount = ro.botCount;
+        options.targetPct = ro.targetPct;
+        options.botSpeed = ro.botSpeed;
+      }
+      var size = Math.floor(options.size);
+      if (!(size >= 20)) size = 20;
+      var botCount = Math.floor(options.botCount);
+      if (!(botCount >= 0)) botCount = 0;
+      if (botCount > PB.CONFIG.MAX_BOTS) botCount = PB.CONFIG.MAX_BOTS;
+      options.size = size;
+      options.botCount = botCount;
+      options.round = newRound;
+      if (typeof options.seed !== 'number' || options.seed !== options.seed) {
+        var numericSeed = Number(options.seed);
+        options.seed = (numericSeed === numericSeed) ? numericSeed : 12345;
+      }
+
+      game.options = options;
+      game.N = size;
+      game.round = newRound;
+      game.state = 'playing';
+      game.winnerId = 0;
+      game.elapsed = 0;
+      var total = size * size;
+      game.grid = new Uint8Array(total);
+      game.trailOwner = new Uint8Array(total);
+      events = [];
+      rng = PB.rng(options.seed);
+      compLabels = new Int32Array(total);
+      bfsQueue = new Int32Array(total);
+      var P = botCount + 1;
+      oldCells = new Int32Array(P);
+      newCells = new Int32Array(P);
+      flags = new Uint8Array(P);
+      unwrappedX = new Float64Array(P);
+      unwrappedY = new Float64Array(P);
+
+      var players = [];
+      var colors = PB.CONFIG.COLORS;
+      var names = PB.CONFIG.BOT_NAMES;
+      for (var i = 0; i < P; i++) {
+        var isBot = i > 0;
+        var botIdx = i - 1;
+        players.push({
+          id: i + 1,
+          name: isBot ? names[botIdx % names.length] : 'Ty',
+          color: isBot ? colors.BOTS[botIdx % colors.BOTS.length] : colors.HUMAN,
+          isBot: isBot,
+          speed: isBot ? options.botSpeed : options.humanSpeed,
+          x: 0,
+          y: 0,
+          dir: 'right',
+          dirQueue: [],
+          alive: false,
+          respawnTimer: 0,
+          territory: 0,
+          trail: [],
+          trailStartX: 0,
+          trailStartY: 0,
+          curCell: 0,
+          kills: 0,
+          deaths: 0
+        });
+      }
+      game.players = players;
+      // poradie: človek, potom boti 1..botCount
+      for (var k = 0; k < players.length; k++) {
+        if (!spawnPlayer(players[k], false)) {
+          players[k].alive = false;
+          players[k].respawnTimer = 0;
+        }
+      }
+      game.gridVersion++;
+      events = [];
+      return game;
+    };
+
+    game.reset();
+    return game;
+  }
+
+  PB.Core = {
+    createGame: createGame
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===================== ai.js ===================== */
+/* Paper Box – AI botov (slučky z územia, návrat domov, agresivita podľa kola) */
+(function (root) {
+  'use strict';
+  var PB = root.PB = root.PB || {};
+
+  // Smery: 0 = up, 1 = right, 2 = down, 3 = left (len interné; navonok stringy)
+  var DIR_NAMES = ['up', 'right', 'down', 'left'];
+  var NAME_TO_IDX = { up: 0, right: 1, down: 2, left: 3 };
+  var DX = [0, 1, 0, -1];
+  var DY = [-1, 0, 1, 0];
+
+  // Pamäť botov: WeakMap kľúčovaná objektom hráča (po smrti/oživení sa resetuje)
+  var memories = new WeakMap();
+
+  // Deterministický RNG AI (re-seed pri novom game / game.reset / PB.AI.reset)
+  var rng = null;
+  var rngGrid = null;
+  var rngPlayers = null;
+
+  // Zdieľané scratch buffers (žiadne veľké alokácie každý frame)
+  var stampBuf = null;
+  var stampN = 0;
+  var stampId = 0;
+  var threatBuf = null;
+  var threatN = 0;
+  var threatId = 0;
+  var bfsPrev = null;
+  var bfsQueue = null;
+  var bfsCap = 0;
+
+  // Endgame „closer“ pre vedúceho bota (len vyššie kolá; round 1–2 bez zmeny)
+  var CLOSER_MIN_ROUND = 3;
+  var CLOSER_MAX_LEN = 24;
+
+  function newMem(player) {
+    var m = {
+      alive: true,
+      deaths: player.deaths,
+      lastX: player.x,
+      lastY: player.y,
+      route: null,      // pole indexov buniek (susedné, wraparound)
+      idx: 0,           // aktuálna bunka v route
+      mode: 'idle',     // 'loop' | 'home' | 'idle'
+      wasOutside: false,// bola už od štartu plánu položená stopa?
+      abortAt: 0,       // od tejto dĺžky stopy sa vráti najkratšou cestou (BFS)
+      lastThreatReplan: -9
+    };
+    return m;
+  }
+
+  function resetMem(mem, player) {
+    mem.alive = true;
+    mem.deaths = player.deaths;
+    mem.lastX = player.x;
+    mem.lastY = player.y;
+    mem.route = null;
+    mem.idx = 0;
+    mem.mode = 'idle';
+    mem.wasOutside = false;
+    mem.abortAt = 0;
+    mem.lastThreatReplan = -9;
+  }
+
+  // ---------- Pomocné výpočty na toruse ----------
+
+  function cellAt(x, y, N) {
+    var cx = Math.floor(x) % N;
+    var cy = Math.floor(y) % N;
+    if (cx < 0) cx += N;
+    if (cy < 0) cy += N;
+    return cy * N + cx;
+  }
+
+  function neighbor(cell, d, N) {
+    var cx = cell % N;
+    var cy = (cell - cx) / N;
+    cx += DX[d];
+    cy += DY[d];
+    if (cx < 0) cx += N; else if (cx >= N) cx -= N;
+    if (cy < 0) cy += N; else if (cy >= N) cy -= N;
+    return cy * N + cx;
+  }
+
+  // Smer medzi dvoma susednými bunkami (alebo -1)
+  function dirBetween(a, b, N) {
+    var ax = a % N, ay = (a - ax) / N;
+    var bx = b % N, by = (b - bx) / N;
+    var dx = bx - ax, dy = by - ay;
+    if (dx === 1 || dx === -(N - 1)) return 1;
+    if (dx === -1 || dx === N - 1) return 3;
+    if (dy === 1 || dy === -(N - 1)) return 2;
+    if (dy === -1 || dy === N - 1) return 0;
+    return -1;
+  }
+
+  // Vzdialenosť po aktuálnom smere po hranicu aktuálnej bunky (0..1)
+  function remainingToExit(player, d) {
+    switch (d) {
+      case 1: return Math.floor(player.x) + 1 - player.x;
+      case 3: return player.x - Math.floor(player.x);
+      case 2: return Math.floor(player.y) + 1 - player.y;
+      default: return player.y - Math.floor(player.y);
+    }
+  }
+
+  // Účinný smer, ktorým sa hráč v najbližšom update pohne
+  function motionDir(player) {
+    var q = player.dirQueue;
+    var name = (q && q.length) ? q[0] : player.dir;
+    var d = NAME_TO_IDX[name];
+    return d === undefined ? 0 : d;
+  }
+
+  // Pošle smer iba ak ho core prijal (a teda sa ním bude hýbať)
+  function issueDir(game, player, d) {
+    var before = player.dirQueue ? player.dirQueue.length : 0;
+    game.setDirection(player, DIR_NAMES[d]);
+    var after = player.dirQueue ? player.dirQueue.length : 0;
+    if (after > before) return true;
+    // mohlo sa aplikovať hneď (queue bola plná / rovnaký smer) – over účinný smer
+    return motionDir(player) === d && (before === 0 && player.dir === DIR_NAMES[d]);
+  }
+
+  function nextStamp(N) {
+    if (stampN !== N || !stampBuf) {
+      stampN = N;
+      stampBuf = new Int32Array(N * N);
+      stampId = 0;
+    }
+    stampId++;
+    if (stampId > 0x3fffffff) {
+      stampBuf.fill(0);
+      stampId = 1;
+    }
+    return stampId;
+  }
+
+  function ensureBfs(cap) {
+    if (bfsCap < cap || !bfsPrev) {
+      bfsCap = cap;
+      bfsPrev = new Int32Array(cap);
+      bfsQueue = new Int32Array(cap);
+    }
+  }
+
+  // ---------- Endgame closer: líder, ohrozenia, blokovanie okolia súperov ----------
+
+  function isCloserRound(game) {
+    var round = (game.options && game.options.round) || game.round || 1;
+    return round >= CLOSER_MIN_ROUND;
+  }
+
+  // Id najväčšieho živého bota (0 ak closer neaktívny / nikto)
+  function findLeaderId(game) {
+    if (!isCloserRound(game)) return 0;
+    var players = game.players;
+    if (!players) return 0;
+    var best = 0, bestT = -1;
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i];
+      if (p && p.isBot && p.alive && p.territory > bestT) { bestT = p.territory; best = p.id; }
+    }
+    return best;
+  }
+
+  // Označí bunky v okolí (3×3) aktuálnej a mierne predpokladanej polohy každého súpera.
+  // Vráti stamp, ktorým sa dá rýchlo testovať threatBuf[cell] === stamp.
+  function markThreat(game, player) {
+    var N = game.N, players = game.players;
+    if (threatN !== N || !threatBuf) {
+      threatN = N;
+      threatBuf = new Int32Array(N * N);
+      threatId = 0;
+    }
+    threatId++;
+    if (threatId > 0x3fffffff) { threatBuf.fill(0); threatId = 1; }
+    var st = threatId;
+    for (var i = 0; i < players.length; i++) {
+      var q = players[i];
+      if (!q || q === player || !q.alive) continue;
+      var d = motionDir(q);
+      markAround(q.x, q.y);
+      markAround(q.x + DX[d] * 1.1, q.y + DY[d] * 1.1);
+    }
+    function markAround(x, y) {
+      var cx = Math.floor(x), cy = Math.floor(y);
+      for (var oy = -1; oy <= 1; oy++) {
+        for (var ox = -1; ox <= 1; ox++) {
+          var cell = PB.util.wrap(cy + oy, N) * N + PB.util.wrap(cx + ox, N);
+          threatBuf[cell] = st;
+        }
+      }
+    }
+    return st;
+  }
+
+  // Hrozí bezprostredné nebezpečenstvo (blízky súper pri nás alebo pri našej stope)?
+  function closerThreat(game, player) {
+    var N = game.N, players = game.players, trail = player.trail;
+    var R = 2.4, RT = 1.6;
+    for (var i = 0; i < players.length; i++) {
+      var q = players[i];
+      if (!q || q === player || !q.alive) continue;
+      if (PB.util.wrapDist(q.x, q.y, player.x, player.y, N) <= R) return true;
+      var d = motionDir(q);
+      var qx = PB.util.wrap(q.x + DX[d] * 0.6, N), qy = PB.util.wrap(q.y + DY[d] * 0.6, N);
+      if (PB.util.wrapDist(qx, qy, player.x, player.y, N) <= R) return true;
+      for (var k = 0; k < trail.length; k++) {
+        var c = trail[k], cx = c % N, cy = (c - cx) / N;
+        var dx = PB.util.wrapDelta(q.x - (cx + 0.5), N), dy = PB.util.wrapDelta(q.y - (cy + 0.5), N);
+        if (dx * dx + dy * dy <= RT * RT) return true;
+        dx = PB.util.wrapDelta(qx - (cx + 0.5), N); dy = PB.util.wrapDelta(qy - (cy + 0.5), N);
+        if (dx * dx + dy * dy <= RT * RT) return true;
+      }
+    }
+    return false;
+  }
+
+  // ---------- Plánovanie ----------
+
+  // Postaví obvod obdĺžnika z bunky F: L1 v smere d0, L2 v smere d1,
+  // L1 späť (d0+2), L2 späť (d1+2). Posledná bunka je F.
+  function buildBoundary(F, d0, d1, L1, L2, N) {
+    var out = [];
+    var c = F, i;
+    var d2 = (d0 + 2) & 3, d3 = (d1 + 2) & 3;
+    for (i = 0; i < L1; i++) { c = neighbor(c, d0, N); out.push(c); }
+    for (i = 0; i < L2; i++) { c = neighbor(c, d1, N); out.push(c); }
+    for (i = 0; i < L1; i++) { c = neighbor(c, d2, N); out.push(c); }
+    for (i = 0; i < L2; i++) { c = neighbor(c, d3, N); out.push(c); }
+    return out;
+  }
+
+  // Naplánuje výpad z vlastného územia: prejde vlastným územím na hranicu (frontier)
+  // a odtiaľ opíše obdĺžnikovú slučku späť na frontier (vlastná bunka → zachytenie).
+  function planLoop(game, player, mem, cur, curDir, closer, leaderId) {
+    var N = game.N, grid = game.grid, trailOwner = game.trailOwner, id = player.id;
+    var round = (game.options && game.options.round) || 1;
+    var aggressive = round >= 2;
+
+    var lenCap = closer ? CLOSER_MAX_LEN : 12;
+    var maxLen = Math.floor((N - 2) / 2);
+    if (maxLen > lenCap) maxLen = lenCap;
+    if (maxLen < 2) maxLen = 2;
+    var base = 2 + round;            // r1: 3, r2: 4, r4: 6
+    if (base > maxLen) base = maxLen;
+    if (base < 2) base = 2;
+
+    // Tvary (L1, L2): náhodné veľkosti podľa kola + malé záchranné
+    var shapes = [];
+    var i, j;
+    if (closer) {
+      // closer: veľké obdĺžniky (rýchly rast územia) – od 8 do maxLen
+      var lo = Math.min(Math.max(base, 8), maxLen);
+      for (i = 0; i < 6; i++) {
+        var ca = lo + Math.floor(rng() * (maxLen - lo + 1));
+        var cb = lo + Math.floor(rng() * (maxLen - lo + 1));
+        shapes.push([ca, cb]);
+      }
+      var mid = Math.max(lo, Math.round(maxLen * 0.7));
+      shapes.push([maxLen, maxLen], [maxLen, mid], [mid, maxLen], [lo, lo], [lo, Math.min(lo + 2, maxLen)], [Math.min(lo + 2, maxLen), lo]);
+    } else {
+      for (i = 0; i < 4; i++) {
+        var a = base + Math.floor(rng() * 3);
+        var b = base + Math.floor(rng() * 3);
+        if (a > maxLen) a = maxLen;
+        if (b > maxLen) b = maxLen;
+        shapes.push([a, b]);
+      }
+      shapes.push([1, 1], [2, 2], [1, 2], [2, 1],
+                  [Math.min(base + 2, maxLen), base],
+                  [base, Math.min(base + 2, maxLen)]);
+    }
+
+    var dirs = [curDir, (curDir + 1) & 3, (curDir + 3) & 3];
+
+    // Prefixy (cesta vlastným územím k hranici) pre 3 možné počiatočné smery
+    var prefixes = [];
+    var frontiers = [];
+    var okDir = [false, false, false];
+    for (i = 0; i < 3; i++) {
+      var d0 = dirs[i];
+      var prefix = [cur];
+      var c = cur;
+      var steps = 0;
+      while (steps < N - 1) {
+        var nb = neighbor(c, d0, N);
+        if (grid[nb] !== id) break;
+        c = nb;
+        prefix.push(c);
+        steps++;
+      }
+      prefixes.push(prefix);
+      frontiers.push(c);
+      okDir[i] = steps < N - 1; // ak je celá mapa vlastná, smer preskočíme
+    }
+
+    // Dva priechody: najprv „slušný“ (bez cudzích stôp), potom núdzový.
+    // Closer je vždy slušný (vyhýba sa cudzím stopám aj súperom v okolí trasy).
+    var thStamp = closer ? markThreat(game, player) : 0;
+    for (var pass = 0; pass < 2; pass++) {
+      var strict = closer ? (pass === 0) : ((pass === 0) && !aggressive);
+      var best = null, bestScore = -1e18, bestPerim = 16;
+      for (var di = 0; di < 3; di++) {
+        if (!okDir[di]) continue;
+        var d0c = dirs[di];
+        var F = frontiers[di];
+        var prefixArr = prefixes[di];
+        var pstamp = nextStamp(N);
+        for (i = 0; i < prefixArr.length; i++) {
+          var pc = prefixArr[i];
+          // prefix je vlastné územie; poistka proti vlastnej stope
+          if (trailOwner[pc] === id && pc !== cur) { okDir[di] = false; break; }
+          stampBuf[pc] = pstamp;
+        }
+        if (!okDir[di]) continue;
+        for (var si = 0; si < 2; si++) {
+          var d1 = si === 0 ? ((d0c + 1) & 3) : ((d0c + 3) & 3);
+          for (var sh = 0; sh < shapes.length; sh++) {
+            var L1 = shapes[sh][0], L2 = shapes[sh][1];
+            var boundary = buildBoundary(F, d0c, d1, L1, L2, N);
+            if (boundary[boundary.length - 1] !== F) continue;
+            var st = nextStamp(N);
+            // prefix + obvod (okrem poslednej bunky F) do stampu
+            for (i = 0; i < prefixArr.length; i++) stampBuf[prefixArr[i]] = st;
+            var valid = true;
+            var novel = 0, enemyTrailHits = 0, leaderHits = 0;
+            for (i = 0; i < boundary.length - 1; i++) {
+              var cell = boundary[i];
+              if (stampBuf[cell] === st) { valid = false; break; } // pretínanie trasy
+              stampBuf[cell] = st;
+              if (trailOwner[cell] === id) { valid = false; break; } // vlastná stopa
+              if (pass === 0 && closer && threatBuf[cell] === thStamp) { valid = false; break; }
+              var to = trailOwner[cell];
+              if (to !== 0) {
+                // ostatní boti v kolách s closerom obchádzajú stopu lídra (v núdzi sa dá)
+                if (to === leaderId && leaderId !== 0 && id !== leaderId) {
+                  if (pass === 0) { valid = false; break; }
+                  leaderHits++;
+                }
+                if (strict) { valid = false; break; }
+                enemyTrailHits++;
+              }
+              if (grid[cell] !== id) novel++;
+            }
+            if (!valid) continue;
+            if (strict && enemyTrailHits > 0) continue;
+
+            // neutrálne bunky vnútri obdĺžnika (tie po uzavretí zaberie)
+            var neutralInside = 0;
+            if (L1 > 1 && L2 > 1) {
+              var rowCell = F;
+              for (i = 0; i < L1 - 1; i++) {
+                rowCell = neighbor(rowCell, d0c, N);
+                var cc = rowCell;
+                for (j = 0; j < L2 - 1; j++) {
+                  cc = neighbor(cc, d1, N);
+                  if (grid[cc] === 0) neutralInside++;
+                }
+              }
+            }
+
+            var gain = novel + neutralInside;
+            var score, jitter;
+            if (closer) {
+              // rýchlosť rastu: zisk na bunku trasy (vrátane cesty cez vlastné územie)
+              var cost = (boundary.length - 1) + (prefixArr.length - 1) * 0.5 + 4;
+              score = gain * 4 / cost;
+              jitter = rng() * 0.6;
+              score += jitter;
+              if (enemyTrailHits > 0) score -= enemyTrailHits * 3;
+            } else {
+              score = gain + rng() * (1 + 0.12 * gain);
+              if (enemyTrailHits > 0) {
+                if (aggressive) score += enemyTrailHits * (4 + 2 * round);
+                else score -= enemyTrailHits * 6;
+              }
+              if (leaderHits > 0) score -= leaderHits * 8;
+              // jemne preferuj kratšie trasy pri rovnakom zisku
+              score -= boundary.length * 0.02;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              best = prefixArr.concat(boundary);
+              bestPerim = boundary.length - 1; // obvod slučky (bez návratu do F)
+            }
+          }
+        }
+      }
+      if (best) {
+        mem.route = best;
+        mem.idx = 0;
+        mem.mode = 'loop';
+        mem.wasOutside = false;
+        // cieľová dĺžka stopy: občas sa vráti skôr najkratšou cestou (BFS skratka)
+        var f = closer ? (0.9 + rng() * 0.35)
+                       : (round >= 4 ? (0.72 + rng() * 0.55) : (0.58 + rng() * 0.55));
+        mem.abortAt = Math.round(Math.max(6, bestPerim * f));
+        // ak je vypočítaný prah nad obvodom, slučka sa dokončí celá (abortAt > obvod)
+        return true;
+      }
+      // druhý priechod (bez obmedzenia cudzích stôp / stopy lídra) len ak prvý nič nenašiel
+      if (pass === 0 && !strict && (leaderId === 0 || id === leaderId)) break;
+    }
+    return false;
+  }
+
+  // BFS na toruse z aktuálnej bunky k najbližšej vlastnej bunke.
+  // Vyhýba sa vlastnej stope; prvý krok nesmie byť 180° protismer.
+  // avoidEnemy: v „slušnom“ móde sa vyhýba aj cudzím stopám (ak sa dá).
+  function bfsHome(game, player, start, curDir, avoidEnemy, threatStamp, protectLeaderId) {
+    var N = game.N, total = N * N;
+    var grid = game.grid, trailOwner = game.trailOwner, id = player.id;
+    if (grid[start] === id) return null;
+    ensureBfs(total);
+    var prev = bfsPrev, queue = bfsQueue;
+    for (var f = 0; f < total; f++) prev[f] = -2;
+    var head = 0, tail = 0;
+    queue[tail++] = start;
+    prev[start] = -1;
+    var target = -1;
+    var opp = (curDir + 2) & 3;
+    var d, c, nb, to;
+    while (head < tail && target < 0) {
+      c = queue[head++];
+      for (d = 0; d < 4; d++) {
+        if (c === start && d === opp) continue;
+        nb = neighbor(c, d, N);
+        if (prev[nb] !== -2) continue;
+        to = trailOwner[nb];
+        if (to === id) continue; // vlastná stopa = smrť
+        if (to === protectLeaderId && protectLeaderId !== 0) continue; // stopa lídra je tabu
+        if (avoidEnemy && to !== 0) continue; // cudzia stopa (len ak sa dá vyhnúť)
+        if (threatStamp && threatBuf[nb] === threatStamp) continue; // tesne pri súperovi
+        prev[nb] = c;
+        if (grid[nb] === id) { target = nb; break; }
+        queue[tail++] = nb;
+      }
+    }
+    if (target < 0) return null;
+    var rev = [];
+    var p = target;
+    while (p !== -1 && p !== start) {
+      rev.push(p);
+      p = prev[p];
+    }
+    if (p !== start) return null;
+    rev.push(start);
+    rev.reverse();
+    return rev;
+  }
+
+  function planReturn(game, player, mem, cur, curDir, closer, leaderId) {
+    var round = (game.options && game.options.round) || 1;
+    var route = null;
+    if (closer) {
+      // najprv mimo okolia súperov, potom bez cudzích stôp, nakoniec čokoľvek bezpečné
+      var th = markThreat(game, player);
+      route = bfsHome(game, player, cur, curDir, true, th, 0);
+      if (!route) route = bfsHome(game, player, cur, curDir, true, 0, 0);
+      if (!route) route = bfsHome(game, player, cur, curDir, false, 0, 0);
+    } else {
+      var protect = leaderId && leaderId !== player.id ? leaderId : 0;
+      if (round < 2) route = bfsHome(game, player, cur, curDir, true, 0, protect);
+      if (!route) route = bfsHome(game, player, cur, curDir, false, 0, protect);
+      if (!route && protect) route = bfsHome(game, player, cur, curDir, false, 0, 0); // núdza: radšej prejsť stopu lídra než zomrieť
+    }
+    if (!route || route.length < 2) return false;
+    mem.route = route;
+    mem.idx = 0;
+    mem.mode = 'home';
+    mem.wasOutside = true;
+    mem.abortAt = 0;
+    return true;
+  }
+
+  // Núdzový pohyb, keď sa nedá naplánovať trasa (nikdy nestáť)
+  function emergency(game, player, mem, cur, curDir) {
+    var N = game.N, trailOwner = game.trailOwner, id = player.id;
+    var lid = findLeaderId(game);
+    var blockId = (lid !== 0 && lid !== id) ? lid : 0;
+    var order = [curDir, (curDir + 1) & 3, (curDir + 3) & 3];
+    for (var i = 0; i < order.length; i++) {
+      var d = order[i];
+      var c1 = neighbor(cur, d, N);
+      var c2 = neighbor(c1, d, N);
+      if (trailOwner[c1] === id || trailOwner[c2] === id) continue;
+      if (blockId && (trailOwner[c1] === blockId || trailOwner[c2] === blockId)) continue;
+      if (d === curDir) return;
+      if (issueDir(game, player, d)) return;
+    }
+    // všetko zablokované: zostaň v aktuálnom smere (core pohne vpred)
+    mem.route = null;
+  }
+
+  // ---------- Rozhodovanie ----------
+
+  // Pacifista (ne-líder v kolách s closerom): túla sa len po vlastnom území,
+  // nič nezaberá (aby líder mal odkiaľ rásť). Ak ho to vytlačí von, hneď BFS domov.
+  function pacifistWander(game, player, cur, curDir) {
+    var N = game.N, grid = game.grid, id = player.id;
+    var c1 = neighbor(cur, curDir, N);
+    var rem = remainingToExit(player, curDir);
+    if (grid[c1] === id && rem > 0.4) return; // vpred je bezpečne vlastné
+    var order = [(curDir + 1) & 3, (curDir + 3) & 3, curDir];
+    for (var i = 0; i < order.length; i++) {
+      var d = order[i];
+      var nb = neighbor(cur, d, N);
+      if (grid[nb] !== id) continue;
+      if (d === curDir) return;
+      if (issueDir(game, player, d)) return;
+    }
+    // zúžený výbežok: niet kam odbočiť, pokračuje (von ho čaká okamžitý návrat)
+  }
+
+  function thinkInternal(game, player) {
+    if (!game || !player || !player.isBot) return;
+    if (game.state !== 'playing') return;
+
+    var mem = memories.get(player);
+    if (!player.alive) {
+      if (mem) { mem.alive = false; mem.route = null; }
+      return;
+    }
+    var N = game.N;
+    if (!mem) {
+      mem = newMem(player);
+      memories.set(player, mem);
+    } else {
+      var tele = false;
+      if (mem.alive) {
+        var dx = PB.util.wrapDelta(player.x - mem.lastX, N);
+        var dy = PB.util.wrapDelta(player.y - mem.lastY, N);
+        if (dx * dx + dy * dy > 25) tele = true;
+      }
+      if (!mem.alive || mem.deaths !== player.deaths || tele) {
+        resetMem(mem, player);
+      } else {
+        mem.lastX = player.x;
+        mem.lastY = player.y;
+      }
+    }
+    mem.alive = true;
+
+    var grid = game.grid, trailOwner = game.trailOwner, id = player.id;
+    var leaderId = findLeaderId(game);
+    var closer = leaderId !== 0 && leaderId === id;
+    var pacifist = leaderId !== 0 && leaderId !== id;
+
+    for (var attempt = 0; attempt < 5; attempt++) {
+      var cur = cellAt(player.x, player.y, N);
+      var curDir = motionDir(player);
+      var hasTrail = player.trail.length > 0;
+      if (hasTrail) mem.wasOutside = true;
+
+      // Stopa sa uzavrela (vstúpil na vlastné územie) → sme doma, plánuj novú slučku
+      if (mem.wasOutside && !hasTrail && grid[cur] === id) {
+        mem.route = null;
+        mem.wasOutside = false;
+        mem.mode = 'idle';
+        mem.abortAt = 0;
+      }
+
+      if (!mem.route) {
+        var planned;
+        if (grid[cur] === id && !hasTrail) {
+          if (pacifist) { pacifistWander(game, player, cur, curDir); return; }
+          planned = planLoop(game, player, mem, cur, curDir, closer, leaderId);
+        } else {
+          planned = planReturn(game, player, mem, cur, curDir, closer, leaderId);
+        }
+        if (!planned) {
+          emergency(game, player, mem, cur, curDir);
+          return;
+        }
+      }
+
+      // Dlhá / nebezpečná stopa → návrat najkratšou cestou (BFS)
+      if (mem.mode === 'loop' && hasTrail && mem.abortAt > 0 && player.trail.length >= mem.abortAt) {
+        var oldRoute = mem.route, oldIdx = mem.idx, oldMode = mem.mode, oldAbort = mem.abortAt;
+        if (planReturn(game, player, mem, cur, curDir, closer, leaderId)) {
+          // pokračuj s novou trasou (mode = 'home')
+        } else {
+          mem.route = oldRoute; mem.idx = oldIdx; mem.mode = oldMode; mem.abortAt = oldAbort;
+          mem.abortAt = 0; // už neskúšaj každý frame
+        }
+      }
+
+      // Closer: akýkoľvek súper pri nás / pri stope → okamžitý BFS návrat domov
+      if (closer && hasTrail && mem.route && closerThreat(game, player) &&
+          (mem.mode === 'loop' || !(game.elapsed - (mem.lastThreatReplan || -9) < 0.25))) {
+        var sRoute = mem.route, sIdx = mem.idx, sMode = mem.mode, sAbort = mem.abortAt;
+        if (planReturn(game, player, mem, cur, curDir, true, 0)) {
+          mem.lastThreatReplan = game.elapsed;
+        } else {
+          mem.route = sRoute; mem.idx = sIdx; mem.mode = sMode; mem.abortAt = sAbort;
+        }
+      }
+
+      var route = mem.route;
+      var idx = mem.idx || 0;
+      if (idx < 0) idx = 0;
+      while (idx + 1 < route.length && route[idx + 1] === cur) idx++;
+      if (route[idx] !== cur) {
+        var found = -1;
+        for (var k = idx + 1; k < route.length && k <= idx + 8; k++) {
+          if (route[k] === cur) { found = k; break; }
+        }
+        if (found < 0) {
+          mem.route = null; // zišiel z trasy → preplánuj
+          continue;
+        }
+        idx = found;
+      }
+      mem.idx = idx;
+
+      if (idx + 1 >= route.length) {
+        // koniec trasy bez uzavretia (nemalo by nastať) → preplánuj
+        mem.route = null;
+        if (!hasTrail && grid[cur] === id) {
+          mem.wasOutside = false; mem.mode = 'idle'; mem.abortAt = 0;
+        }
+        continue;
+      }
+
+      var next = route[idx + 1];
+      var stepDir = dirBetween(cur, next, N);
+      if (stepDir < 0 || stepDir === ((curDir + 2) & 3)) {
+        mem.route = null; // neplatný krok (180° alebo nesusedá) → preplánuj
+        continue;
+      }
+
+      var straightCell = neighbor(cur, curDir, N);
+      // Ostatní boti v kolách s closerom sa vyhýbajú aj stope lídra (nedobijú ho náhodou)
+      var blockId = (!closer && leaderId !== 0 && leaderId !== id) ? leaderId : 0;
+      var straightUnsafe = trailOwner[straightCell] === id ||
+                           (blockId !== 0 && trailOwner[straightCell] === blockId);
+
+      if (stepDir !== curDir) {
+        var nt = trailOwner[next];
+        if (nt === id || (blockId !== 0 && nt === blockId)) { mem.route = null; continue; }
+        var rem = remainingToExit(player, curDir);
+        if (rem <= 0.5 || straightUnsafe) {
+          if (!issueDir(game, player, stepDir)) { mem.route = null; continue; }
+          return;
+        }
+        return; // ešte nie sme v strede zákruty, ideme rovno (bezpečné)
+      } else {
+        var nt2 = trailOwner[next];
+        if (nt2 === id || (blockId !== 0 && nt2 === blockId)) { mem.route = null; continue; }
+        return; // rovno po trase
+      }
+    }
+    // príliš veľa pokusov: zostaň v aktuálnom smere
+    mem.route = null;
+  }
+
+  function ensureRng(game) {
+    if (!rng || game.grid !== rngGrid || game.players !== rngPlayers) {
+      rngGrid = game.grid;
+      rngPlayers = game.players;
+      var o = game.options || {};
+      var seed = (o.seed || 12345) >>> 0;
+      seed = (seed ^ Math.imul((game.round || o.round || 1), 2654435761)) >>> 0;
+      seed = (seed ^ Math.imul((game.N || 120), 40503)) >>> 0;
+      seed = (seed ^ Math.imul((game.players ? game.players.length : 0), 69069)) >>> 0;
+      rng = PB.rng(seed || 12345);
+    }
+  }
+
+  function update(game, dt) {
+    if (!game || game.state !== 'playing') return;
+    ensureRng(game);
+    var players = game.players;
+    if (!players) return;
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i];
+      if (p && p.isBot) thinkInternal(game, p);
+    }
+  }
+
+  function think(game, player) {
+    if (!game || !player) return;
+    if (game.state !== 'playing') return;
+    ensureRng(game);
+    thinkInternal(game, player);
+  }
+
+  function reset() {
+    memories = new WeakMap();
+    rng = null;
+    rngGrid = null;
+    rngPlayers = null;
+  }
+
+  PB.AI = {
+    reset: reset,
+    update: update,
+    think: think
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===================== audio.js ===================== */
+/* Paper Box – procedurálny zvuk a hudba (WebAudio, bez zvukových súborov) */
+(function (root) {
+  'use strict';
+  var PB = root.PB = root.PB || {};
+
+  var STORAGE_KEY = 'paperbox_sound';
+  var MASTER_VOL = 0.5;
+  var MUSIC_BUS_VOL = 0.5;
+  var NOISE_SECONDS = 1.0;
+  var MUSIC_BPM = 104;
+  var STEP_DUR = 60 / MUSIC_BPM / 2;   // osminka pri 104 BPM
+  var LOOKAHEAD = 0.3;                 // plánovanie dopredu (s)
+  var TICK_MS = 100;                   // interval schedulera (ms)
+  var MUSIC_STEPS = 32;                // 4 takty po 8 osminiek
+
+  // Pentatonická stupnica G dur (G4, A4, H4, D5, E5, G5, A5, H5, D6)
+  var SCALE = [392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 987.77, 1174.66];
+
+  // Akordy hudby: 4 takty (C – Am – F – G); bass = [root, fifth], arp = 4 tóny
+  var BARS = [
+    { bass: [130.81, 196.00], arp: [523.25, 659.25, 783.99, 659.25] },  // C
+    { bass: [110.00, 164.81], arp: [440.00, 523.25, 659.25, 523.25] },  // Am
+    { bass: [87.31, 130.81],  arp: [349.23, 440.00, 523.25, 440.00] },  // F
+    { bass: [98.00, 146.83],  arp: [392.00, 493.88, 587.33, 493.88] }   // G
+  ];
+  var ARP_PATTERN = [0, 2, 1, 2, 3, 2, 1, 2];
+
+  var enabled = readEnabled();
+  var musicWanted = false;
+  var ctx = null;
+  var master = null;
+  var sfxBus = null;
+  var musicBus = null;
+  var noiseBuf = null;
+  var musicTimer = null;
+  var nextStepTime = 0;
+  var stepIndex = 0;
+
+  function clamp(v, a, b) {
+    return v < a ? a : (v > b ? b : v);
+  }
+
+  function noop() {}
+
+  // ---- perzistencia preferencie zvuku (localStorage) ----
+  function readEnabled() {
+    try {
+      var st = root.localStorage;
+      if (!st) return true;
+      var v = st.getItem(STORAGE_KEY);
+      if (v === '0' || v === 'false' || v === 'off') return false;
+      if (v === '1' || v === 'true' || v === 'on') return true;
+    } catch (e) { /* localStorage môže byť zakázané */ }
+    return true;
+  }
+
+  function writeEnabled(v) {
+    try {
+      var st = root.localStorage;
+      if (st) st.setItem(STORAGE_KEY, v ? '1' : '0');
+    } catch (e) { /* ignore */ }
+  }
+
+  // ---- AudioContext a zbernice ----
+  function ensureCtx() {
+    if (ctx) return ctx;
+    try {
+      var AC = root.AudioContext || root.webkitAudioContext;
+      if (!AC) return null;
+      var c = new AC();
+      var m = c.createGain();
+      m.gain.value = MASTER_VOL;
+
+      var comp = null;
+      if (typeof c.createDynamicsCompressor === 'function') {
+        try { comp = c.createDynamicsCompressor(); } catch (e1) { comp = null; }
+      }
+      if (comp) {
+        try {
+          if (comp.threshold) comp.threshold.value = -12;
+          if (comp.knee) comp.knee.value = 18;
+          if (comp.ratio) comp.ratio.value = 6;
+          if (comp.attack) comp.attack.value = 0.004;
+          if (comp.release) comp.release.value = 0.18;
+        } catch (e2) { /* staršie implementácie */ }
+        try {
+          m.connect(comp);
+          comp.connect(c.destination);
+        } catch (e3) {
+          comp = null;
+          try { m.connect(c.destination); } catch (e4) { /* ignore */ }
+        }
+      } else {
+        m.connect(c.destination);
+      }
+
+      var sb = c.createGain();
+      sb.gain.value = 1;
+      sb.connect(m);
+      var mb = c.createGain();
+      mb.gain.value = MUSIC_BUS_VOL;
+      mb.connect(m);
+
+      ctx = c;
+      master = m;
+      sfxBus = sb;
+      musicBus = mb;
+      noiseBuf = null;
+    } catch (e) {
+      if (root.console && typeof root.console.warn === 'function') {
+        try { root.console.warn('Paper Box: zvuk sa nepodarilo spustiť', e); } catch (e5) {}
+      }
+      ctx = null; master = null; sfxBus = null; musicBus = null; noiseBuf = null;
+    }
+    return ctx;
+  }
+
+  function nowT() {
+    return (ctx && typeof ctx.currentTime === 'number' && isFinite(ctx.currentTime)) ? ctx.currentTime : 0;
+  }
+
+  function rampParam(param, value, tc) {
+    if (!param) return;
+    try {
+      if (typeof param.setTargetAtTime === 'function') param.setTargetAtTime(value, nowT(), tc || 0.02);
+      else param.value = value;
+    } catch (e) {
+      try { param.value = value; } catch (e2) {}
+    }
+  }
+
+  function unlock() {
+    var c = ensureCtx();
+    if (!c) return;
+    try {
+      if (c.state !== 'running' && typeof c.resume === 'function') {
+        var pr = c.resume();
+        if (pr && typeof pr.then === 'function') {
+          pr.then(function () { startMusicIfReady(); }, noop);
+        }
+      }
+    } catch (e) { /* ignore */ }
+    if (musicWanted) startMusicIfReady();
+  }
+
+  // ---- tóny a šum ----
+  // Jeden tón s krátkym attackom a exponenciálnym doznením (žiadne klikance).
+  function tone(o) {
+    if (!ctx) return;
+    try {
+      var t0 = typeof o.t === 'number' ? o.t : nowT() + (o.delay || 0);
+      var dur = Math.max(0.03, o.dur || 0.2);
+      var vol = Math.max(0.0002, o.vol || 0.15);
+      var att = Math.min(o.attack != null ? o.attack : 0.006, dur * 0.5);
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = o.type || 'sine';
+      if (osc.frequency && typeof osc.frequency.setValueAtTime === 'function') {
+        osc.frequency.setValueAtTime(o.freq, t0);
+        if (o.endFreq && typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.endFreq), t0 + dur);
+        }
+      } else if (osc.frequency) {
+        osc.frequency.value = o.freq;
+      }
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + att);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      osc.connect(g);
+      var dest = o.dest || sfxBus || master;
+      if (o.lp && typeof ctx.createBiquadFilter === 'function') {
+        var f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        if (f.frequency) f.frequency.setValueAtTime(o.lp, t0);
+        if (f.Q) f.Q.value = 0.6;
+        g.connect(f);
+        f.connect(dest);
+      } else {
+        g.connect(dest);
+      }
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.04);
+    } catch (e) { /* zvuk nesmie zhodiť hru */ }
+  }
+
+  // Marimba/pluck: sínusový základ + tichý triangle o oktávu vyššie (rýchlo doznie).
+  function pluck(freq, t, dur, vol, dest, lp) {
+    tone({ freq: freq, t: t, dur: dur, vol: vol, type: 'sine', attack: 0.005, dest: dest, lp: lp });
+    tone({ freq: freq * 2, t: t, dur: dur * 0.5, vol: vol * 0.28, type: 'triangle', attack: 0.004, dest: dest, lp: lp || 3600 });
+  }
+
+  function getNoiseBuf() {
+    if (noiseBuf || !ctx) return noiseBuf;
+    try {
+      var sr = ctx.sampleRate || 44100;
+      var len = Math.max(1, Math.floor(sr * NOISE_SECONDS));
+      var buf = ctx.createBuffer(1, len, sr);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      noiseBuf = buf;
+    } catch (e) {
+      noiseBuf = null;
+    }
+    return noiseBuf;
+  }
+
+  // Šumový prelet (whoosh) s pohybom filtra; použitie aj na jemný "brush" v hudbe.
+  function whoosh(t, dur, vol, f0, f1, dest, q, type) {
+    if (!ctx) return;
+    try {
+      var buf = getNoiseBuf();
+      if (!buf) return;
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      var f = ctx.createBiquadFilter();
+      f.type = type || 'bandpass';
+      if (f.Q) f.Q.value = q || 1.1;
+      f.frequency.setValueAtTime(Math.max(40, f0), t);
+      f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+      var g = ctx.createGain();
+      var att = Math.min(0.04, Math.max(0.005, dur * 0.35));
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + att);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f);
+      f.connect(g);
+      g.connect(dest || sfxBus || master);
+      src.start(t);
+      src.stop(t + dur + 0.03);
+    } catch (e) { /* ignore */ }
+  }
+
+  // ---- efekty ----
+  function sfx(name, param) {
+    if (!enabled || !ctx || ctx.state !== 'running') return;
+    try {
+      var t = nowT() + 0.005;
+      var p = clamp(typeof param === 'number' && isFinite(param) ? param : 0.5, 0, 1);
+      var i, f;
+
+      switch (name) {
+        case 'uiMove':
+          pluck(587.33, t, 0.06, 0.085);
+          break;
+
+        case 'uiSelect':
+          pluck(523.25, t, 0.13, 0.125);
+          pluck(783.99, t + 0.07, 0.2, 0.135);
+          break;
+
+        case 'uiBack':
+          pluck(659.25, t, 0.11, 0.105);
+          pluck(392.00, t + 0.07, 0.18, 0.115);
+          break;
+
+        case 'start':
+          whoosh(t, 0.34, 0.075, 500, 2200, sfxBus, 0.9);
+          tone({ freq: 261.63, t: t, dur: 0.45, vol: 0.11, type: 'sine', attack: 0.01 });
+          pluck(523.25, t + 0.00, 0.22, 0.115);
+          pluck(659.25, t + 0.07, 0.24, 0.12);
+          pluck(783.99, t + 0.14, 0.26, 0.125);
+          pluck(1046.50, t + 0.21, 0.40, 0.14);
+          break;
+
+        case 'pause':
+          pluck(659.25, t, 0.14, 0.105);
+          pluck(440.00, t + 0.09, 0.24, 0.11);
+          break;
+
+        case 'resume':
+          pluck(440.00, t, 0.12, 0.105);
+          pluck(659.25, t + 0.07, 0.22, 0.115);
+          break;
+
+        case 'capture': {
+          // 4 úrovne bohatosti podľa p: 3 / 4 / 5 / 8 tónov stúpajúcej pentatoniky
+          var count = p < 0.25 ? 3 : (p < 0.5 ? 4 : (p < 0.75 ? 5 : 8));
+          var gap = 0.056 - 0.012 * p;
+          var vol = 0.115 + 0.02 * p;
+          whoosh(t, 0.22, 0.03 + 0.03 * p, 700 + 300 * p, 1600 + 1200 * p, sfxBus, 1.1);
+          if (p >= 0.75) {
+            tone({ freq: 196.00, t: t, dur: 0.55, vol: 0.10, type: 'sine', attack: 0.008 });
+            tone({ freq: 392.00, t: t, dur: 0.42, vol: 0.055, type: 'triangle', attack: 0.008, lp: 900 });
+          }
+          for (i = 0; i < count; i++) {
+            f = SCALE[i];
+            pluck(f, t + 0.02 + i * gap, i === count - 1 ? 0.36 : 0.24, vol);
+          }
+          if (p >= 0.75) {
+            // jemný iskrový vrchol na konci veľkého záberu
+            pluck(SCALE[8], t + 0.02 + count * gap, 0.30, 0.09, sfxBus, 4200);
+          }
+          break;
+        }
+
+        case 'enemyCapture':
+          pluck(440.00, t, 0.2, 0.055, sfxBus, 650);
+          pluck(329.63, t + 0.09, 0.26, 0.05, sfxBus, 650);
+          break;
+
+        case 'kill':
+          whoosh(t, 0.16, 0.055, 900, 2400, sfxBus, 1.2);
+          pluck(392.00, t, 0.2, 0.09);
+          pluck(587.33, t + 0.00, 0.24, 0.135);
+          pluck(783.99, t + 0.06, 0.26, 0.14);
+          pluck(987.77, t + 0.12, 0.34, 0.145);
+          break;
+
+        case 'death':
+          pluck(392.00, t + 0.00, 0.22, 0.135);
+          pluck(329.63, t + 0.14, 0.24, 0.125);
+          pluck(261.63, t + 0.28, 0.28, 0.12);
+          pluck(196.00, t + 0.44, 0.50, 0.115);
+          tone({ freq: 155.00, endFreq: 55.00, t: t + 0.44, dur: 0.5, vol: 0.10, type: 'sine', attack: 0.008 });
+          whoosh(t + 0.42, 0.38, 0.055, 260, 90, sfxBus, 0.7, 'lowpass');
+          break;
+
+        case 'enemyDeath':
+          pluck(329.63, t, 0.2, 0.055, sfxBus, 600);
+          pluck(246.94, t + 0.12, 0.3, 0.05, sfxBus, 600);
+          break;
+
+        case 'respawn':
+          whoosh(t, 0.30, 0.04, 400, 1700, sfxBus, 1.0);
+          pluck(523.25, t + 0.00, 0.22, 0.115);
+          pluck(659.25, t + 0.07, 0.24, 0.12);
+          pluck(783.99, t + 0.14, 0.26, 0.125);
+          pluck(1046.50, t + 0.21, 0.36, 0.135);
+          tone({ freq: 1318.51, t: t + 0.25, dur: 0.32, vol: 0.045, type: 'sine', attack: 0.008 });
+          break;
+
+        case 'win': {
+          // veselá fanfára ~2 s
+          var melody = [
+            [392.00, 0.00, 0.16, 0.135],
+            [523.25, 0.13, 0.16, 0.14],
+            [659.25, 0.26, 0.18, 0.145],
+            [783.99, 0.39, 0.34, 0.155],
+            [659.25, 0.78, 0.14, 0.125],
+            [783.99, 0.90, 0.14, 0.13],
+            [1046.50, 1.02, 0.42, 0.155]
+          ];
+          whoosh(t, 0.32, 0.05, 500, 2600, sfxBus, 0.9);
+          for (i = 0; i < melody.length; i++) {
+            pluck(melody[i][0], t + melody[i][1], melody[i][2], melody[i][3]);
+          }
+          // záverečný akord C dur + bas
+          var tc = t + 1.42;
+          tone({ freq: 130.81, t: tc, dur: 0.6, vol: 0.13, type: 'triangle', attack: 0.01, lp: 600 });
+          var chord = [523.25, 659.25, 783.99, 1046.50];
+          for (i = 0; i < chord.length; i++) {
+            pluck(chord[i], tc, 0.55, 0.095, sfxBus, 2800);
+          }
+          whoosh(tc, 0.45, 0.035, 2600, 1200, sfxBus, 0.8);
+          break;
+        }
+
+        case 'lose':
+          // krátka zostupná melódia
+          pluck(392.00, t + 0.00, 0.26, 0.13, sfxBus, 1600);
+          pluck(329.63, t + 0.16, 0.28, 0.12, sfxBus, 1500);
+          pluck(261.63, t + 0.32, 0.30, 0.115, sfxBus, 1400);
+          pluck(196.00, t + 0.50, 0.50, 0.115, sfxBus, 1200);
+          tone({ freq: 98.00, t: t + 0.50, dur: 0.52, vol: 0.09, type: 'sine', attack: 0.01 });
+          break;
+
+        case 'tick':
+          pluck(880.00, t, 0.05, 0.065, sfxBus, 3000);
+          break;
+
+        default:
+          break;
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // ---- hudba (lookahead scheduler) ----
+  function scheduleStep(step, time) {
+    try {
+      var barIdx = Math.floor(step / 8) % BARS.length;
+      var s = step % 8;
+      var bar = BARS[barIdx];
+
+      if (s === 0 || s === 4) {
+        var bassFreq = bar.bass[s === 0 ? 0 : 1];
+        tone({ freq: bassFreq, t: time, dur: s === 0 ? 1.05 : 0.5, vol: s === 0 ? 0.10 : 0.075,
+               type: 'triangle', attack: 0.02, dest: musicBus, lp: 520 });
+        tone({ freq: bassFreq, t: time, dur: s === 0 ? 0.9 : 0.42, vol: s === 0 ? 0.065 : 0.045,
+               type: 'sine', attack: 0.02, dest: musicBus });
+      }
+
+      // jemné dýchnutie na konci každého druhého taktu
+      var rest = (s === 7 && barIdx % 2 === 1);
+      if (!rest) {
+        var note = bar.arp[ARP_PATTERN[s]];
+        var accent = (s === 0 || s === 4) ? 1 : (s % 2 === 0 ? 0.8 : 0.62);
+        pluck(note, time, 0.34, 0.07 * accent, musicBus, 2600);
+      }
+
+      // veľmi tichý šumový "brush"
+      if (s === 2 || s === 6) {
+        whoosh(time, 0.09, 0.014, 5200, 3600, musicBus, 0.8, 'bandpass');
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function scheduleMusic() {
+    if (!ctx || !enabled || !musicWanted || ctx.state !== 'running') return;
+    try {
+      if (nextStepTime < ctx.currentTime - 0.05) nextStepTime = ctx.currentTime + 0.05;
+      var guard = 0;
+      while (nextStepTime < ctx.currentTime + LOOKAHEAD && guard < 32) {
+        scheduleStep(stepIndex, nextStepTime);
+        nextStepTime += STEP_DUR;
+        stepIndex = (stepIndex + 1) % MUSIC_STEPS;
+        guard++;
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function stopMusicScheduler() {
+    if (musicTimer !== null && musicTimer !== undefined) {
+      try { root.clearInterval(musicTimer); } catch (e) {}
+      musicTimer = null;
+    }
+  }
+
+  function startMusicIfReady() {
+    if (musicTimer !== null && musicTimer !== undefined) return;
+    if (!enabled || !musicWanted) return;
+    if (!ctx || ctx.state !== 'running') return;
+    nextStepTime = nowT() + 0.08;
+    stepIndex = 0;
+    try {
+      musicTimer = root.setInterval(scheduleMusic, TICK_MS);
+    } catch (e) {
+      musicTimer = null;
+      return;
+    }
+    scheduleMusic();
+  }
+
+  function music(on) {
+    musicWanted = !!on;
+    if (!musicWanted) {
+      stopMusicScheduler();
+      return;
+    }
+    if (!enabled) return;
+    unlock();
+    startMusicIfReady();
+  }
+
+  // ---- verejné rozhranie ----
+  function isEnabled() {
+    return enabled;
+  }
+
+  function setEnabled(on) {
+    var v = !!on;
+    enabled = v;
+    writeEnabled(v);
+    if (!v) {
+      stopMusicScheduler();
+      if (sfxBus) rampParam(sfxBus.gain, 0, 0.02);
+      if (musicBus) rampParam(musicBus.gain, 0, 0.02);
+    } else {
+      if (sfxBus) rampParam(sfxBus.gain, 1, 0.02);
+      if (musicBus) rampParam(musicBus.gain, MUSIC_BUS_VOL, 0.02);
+      if (ctx) {
+        try {
+          if (ctx.state !== 'running' && typeof ctx.resume === 'function') {
+            var pr = ctx.resume();
+            if (pr && typeof pr.then === 'function') pr.then(startMusicIfReady, noop);
+          }
+        } catch (e) { /* ignore */ }
+      }
+      if (musicWanted) {
+        unlock();
+        startMusicIfReady();
+      }
+    }
+    return enabled;
+  }
+
+  function toggle() {
+    setEnabled(!enabled);
+    return enabled;
+  }
+
+  function handleEvent(ev, humanId) {
+    try {
+      if (!ev || typeof ev !== 'object') return;
+      if (humanId === undefined || humanId === null) humanId = 1;
+      var id = ev.playerId;
+      if (ev.type === 'capture') {
+        if (id === humanId) {
+          var gained = typeof ev.gained === 'number' && isFinite(ev.gained) ? ev.gained : 0;
+          sfx('capture', clamp(gained / 150, 0.1, 1));
+        } else {
+          sfx('enemyCapture');
+        }
+      } else if (ev.type === 'death') {
+        if (id === humanId) sfx('death');
+        else if (ev.by === humanId) sfx('kill');
+        else if (id !== humanId) sfx('enemyDeath');
+      } else if (ev.type === 'respawn') {
+        if (id === humanId) sfx('respawn');
+      } else if (ev.type === 'roundwin') {
+        sfx(id === humanId ? 'win' : 'lose');
+        music(false);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  PB.Sound = {
+    unlock: unlock,
+    isEnabled: isEnabled,
+    setEnabled: setEnabled,
+    toggle: toggle,
+    sfx: sfx,
+    music: music,
+    handleEvent: handleEvent
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===================== input.js ===================== */
+/* Paper Box – vstup: klávesnica, diaľkový ovládač (keyCode), gamepad, dotyk a myš */
+(function (root) {
+  'use strict';
+  var PB = root.PB = root.PB || {};
+
+  var DEADZONE = 0.55;      // mŕtva zóna ľavého sticku
+  var SWIPE_MIN = 24;       // min. vzdialenosť pre swipe (CSS px)
+  var TAP_MAX = 10;         // max. pohyb pre tap (CSS px)
+  var POLL_MS = 16;         // interval pollovania gamepadu
+
+  // ---- klasifikácia klávesov (code → key → keyCode fallback) ----
+  function dirFromCode(code) {
+    switch (code) {
+      case 'ArrowUp': case 'KeyW': return 'up';
+      case 'ArrowDown': case 'KeyS': return 'down';
+      case 'ArrowLeft': case 'KeyA': return 'left';
+      case 'ArrowRight': case 'KeyD': return 'right';
+      default: return null;
+    }
+  }
+
+  function typeFromCode(code) {
+    switch (code) {
+      case 'Enter': case 'NumpadEnter': case 'Space': case 'DPAD_CENTER': return 'confirm';
+      case 'Escape': case 'KeyP': return 'pause';
+      case 'KeyM': return 'mute';
+      case 'KeyR': return 'restart';
+      default: return null;
+    }
+  }
+
+  function dirFromKey(key) {
+    switch (key) {
+      case 'ArrowUp': case 'Up': case 'w': case 'W': return 'up';
+      case 'ArrowDown': case 'Down': case 's': case 'S': return 'down';
+      case 'ArrowLeft': case 'Left': case 'a': case 'A': return 'left';
+      case 'ArrowRight': case 'Right': case 'd': case 'D': return 'right';
+      default: return null;
+    }
+  }
+
+  function typeFromKey(key) {
+    switch (key) {
+      case 'Enter': case ' ': case 'Spacebar': return 'confirm';
+      case 'Escape': case 'Esc': case 'p': case 'P': return 'pause';
+      case 'm': case 'M': return 'mute';
+      case 'r': case 'R': return 'restart';
+      default: return null;
+    }
+  }
+
+  function dirFromNum(kc) {
+    switch (kc) {
+      case 38: case 87: return 'up';
+      case 40: case 83: return 'down';
+      case 37: case 65: return 'left';
+      case 39: case 68: return 'right';
+      default: return null;
+    }
+  }
+
+  function typeFromNum(kc) {
+    switch (kc) {
+      case 13: case 23: case 66: case 160: return 'confirm';
+      case 27: case 80: case 179: return 'pause';
+      case 77: return 'mute';
+      case 82: return 'restart';
+      default: return null;
+    }
+  }
+
+  // Vráti { type: 'dir', dir } | { type: 'confirm'|'pause'|'mute'|'restart' } | null
+  function classify(ev) {
+    var code = ev.code || '';
+    if (code === 'Unidentified' || code === 'Unknown') code = '';
+    var key = ev.key || '';
+    if (key === 'Unidentified' || key === 'Unknown' || key === 'Dead' || key === 'Process') key = '';
+    var kc = ev.keyCode || ev.which || 0;
+    var d, t;
+
+    if (code) {
+      d = dirFromCode(code);
+      if (d) return { type: 'dir', dir: d };
+      t = typeFromCode(code);
+      if (t) return { type: t };
+    }
+    if (key) {
+      d = dirFromKey(key);
+      if (d) return { type: 'dir', dir: d };
+      t = typeFromKey(key);
+      if (t) return { type: t };
+    }
+    // keyCode fallback len pre staré WebView / TV diaľkové ovládače bez code aj key
+    if (!code && !key && kc) {
+      d = dirFromNum(kc);
+      if (d) return { type: 'dir', dir: d };
+      t = typeFromNum(kc);
+      if (t) return { type: t };
+    }
+    return null;
+  }
+
+  function hasModifier(ev) {
+    return !!(ev.ctrlKey || ev.metaKey || ev.altKey);
+  }
+
+  function isPreventable(ev) {
+    return !!ev && typeof ev.preventDefault === 'function';
+  }
+
+  // ---- bod dotyku ----
+  function pointOf(t) {
+    return {
+      x: (t && typeof t.clientX === 'number') ? t.clientX : (t && typeof t.pageX === 'number' ? t.pageX : 0),
+      y: (t && typeof t.clientY === 'number') ? t.clientY : (t && typeof t.pageY === 'number' ? t.pageY : 0)
+    };
+  }
+
+  function findTouch(list, id) {
+    if (!list) return null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].identifier === id) return list[i];
+    }
+    return null;
+  }
+
+  // ---- gamepad ----
+  function btn(gp, idx) {
+    try {
+      var b = gp && gp.buttons ? gp.buttons[idx] : null;
+      if (!b) return false;
+      if (typeof b === 'number') return b > 0.5;
+      if (typeof b.pressed === 'boolean') return b.pressed;
+      return typeof b.value === 'number' && b.value > 0.5;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function axisVal(gp, idx) {
+    try {
+      var v = gp && gp.axes ? gp.axes[idx] : 0;
+      return (typeof v === 'number' && isFinite(v)) ? v : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function padDir(gp) {
+    if (btn(gp, 12)) return 'up';
+    if (btn(gp, 13)) return 'down';
+    if (btn(gp, 14)) return 'left';
+    if (btn(gp, 15)) return 'right';
+    var ax = axisVal(gp, 0);
+    var ay = axisVal(gp, 1);
+    if (Math.abs(ax) > DEADZONE || Math.abs(ay) > DEADZONE) {
+      if (Math.abs(ax) >= Math.abs(ay)) return ax > 0 ? 'right' : 'left';
+      return ay > 0 ? 'down' : 'up';
+    }
+    return null;
+  }
+
+  // ---- továreň ----
+  PB.Input = PB.Input || {};
+  PB.Input.create = function (handlers) {
+    var h = handlers || {};
+    var destroyed = false;
+    var win = root;
+    var hasEvents = !!win && typeof win.addEventListener === 'function' && typeof win.removeEventListener === 'function';
+
+    function safeCall(fn, a, b) {
+      if (destroyed) return;
+      if (typeof fn !== 'function') return;
+      try { fn(a, b); } catch (e) { /* chyba handlera nesmie zhodiť vstup */ }
+    }
+
+    // súradnice kliknutia/ťuknutia (pre ovládanie virtuálnym kurzorom v TV prehliadači)
+    function coord(v) { return (typeof v === 'number' && isFinite(v)) ? v : undefined; }
+
+    // ---- klávesnica ----
+    function onKeyDown(ev) {
+      if (destroyed || !ev) return;
+      if (hasModifier(ev)) return;
+      var a = classify(ev);
+      if (!a) return;
+      if (isPreventable(ev)) ev.preventDefault();
+      if (a.type === 'dir') {
+        safeCall(h.onDir, a.dir);   // auto-repeat klávesnice je povolený
+        return;
+      }
+      if (ev.repeat) return;
+      if (a.type === 'confirm') safeCall(h.onConfirm);
+      else if (a.type === 'pause') safeCall(h.onPause);
+      else if (a.type === 'mute') safeCall(h.onMute);
+      else if (a.type === 'restart') safeCall(h.onRestart);
+    }
+
+    function onKeyUp(ev) {
+      if (destroyed || !ev) return;
+      if (hasModifier(ev)) return;
+      var a = classify(ev);
+      if (a && isPreventable(ev)) ev.preventDefault();
+    }
+
+    // ---- myš ----
+    function onClick(ev) {
+      if (destroyed || !ev) return;
+      if (hasModifier(ev)) return;
+      if (typeof ev.button === 'number' && ev.button !== 0) return;
+      safeCall(h.onConfirm, coord(ev.clientX), coord(ev.clientY));
+    }
+
+    // ---- dotyk (swipe > 24 px → onDir, tap < 10 px → onConfirm) ----
+    var touch = null;
+
+    function onTouchStart(ev) {
+      if (destroyed || !ev) return;
+      if (touch) { if (isPreventable(ev)) ev.preventDefault(); return; }
+      var list = ev.changedTouches || ev.touches;
+      if (!list || !list.length) return;
+      var t = list[0];
+      var p = pointOf(t);
+      touch = { id: t.identifier, x0: p.x, y0: p.y, done: false };
+      if (isPreventable(ev)) ev.preventDefault();
+    }
+
+    function onTouchMove(ev) {
+      if (destroyed || !touch || !ev) return;
+      var t = findTouch(ev.touches, touch.id) || findTouch(ev.changedTouches, touch.id);
+      if (!t) return;
+      if (isPreventable(ev)) ev.preventDefault();
+      if (touch.done) return;
+      var p = pointOf(t);
+      var dx = p.x - touch.x0, dy = p.y - touch.y0;
+      if (dx * dx + dy * dy > SWIPE_MIN * SWIPE_MIN) {
+        touch.done = true;
+        var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        safeCall(h.onDir, dir);
+      }
+    }
+
+    function onTouchEnd(ev) {
+      if (destroyed || !touch || !ev) return;
+      var cur = touch;
+      var t = findTouch(ev.changedTouches, cur.id);
+      if (isPreventable(ev)) ev.preventDefault();
+      if (t && !cur.done) {
+        var p = pointOf(t);
+        var dx = p.x - cur.x0, dy = p.y - cur.y0;
+        var d2 = dx * dx + dy * dy;
+        if (d2 > SWIPE_MIN * SWIPE_MIN) {
+          var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+          safeCall(h.onDir, dir);
+        } else if (d2 < TAP_MAX * TAP_MAX) {
+          safeCall(h.onConfirm, p.x, p.y);
+        }
+      }
+      touch = null;
+    }
+
+    function onTouchCancel(ev) {
+      if (!touch) return;
+      if (ev && isPreventable(ev)) ev.preventDefault();
+      touch = null;
+    }
+
+    // ---- gamepad (edge-triggered) ----
+    var pad = { index: -1, dir: null, confirm: false, p9: false, p8: false };
+
+    function resetPad() {
+      pad.index = -1;
+      pad.dir = null;
+      pad.confirm = false;
+      pad.p9 = false;
+      pad.p8 = false;
+    }
+
+    function pollPad() {
+      if (destroyed) return;
+      try {
+        var nav = win.navigator;
+        if (!nav || typeof nav.getGamepads !== 'function') { resetPad(); return; }
+        var pads = nav.getGamepads();
+        if (!pads) { resetPad(); return; }
+        var gp = null, gi = -1;
+        for (var i = 0; i < pads.length; i++) {
+          var cand = null;
+          try { cand = pads[i]; } catch (e) { cand = null; }
+          if (cand && cand.connected !== false) { gp = cand; gi = i; break; }
+        }
+        if (!gp) { resetPad(); return; }
+        if (pad.index !== gi) {
+          resetPad();
+          pad.index = gi;
+        }
+
+        var dir = padDir(gp);
+        if (dir !== pad.dir) {
+          pad.dir = dir;
+          if (dir) safeCall(h.onDir, dir);
+        }
+
+        var b0 = btn(gp, 0), b9 = btn(gp, 9), b8 = btn(gp, 8);
+        if (b0 && !pad.confirm) safeCall(h.onConfirm);
+        pad.confirm = b0;
+        if ((b9 && !pad.p9) || (b8 && !pad.p8)) safeCall(h.onPause);
+        pad.p9 = b9;
+        pad.p8 = b8;
+      } catch (e) { /* poll nesmie vyhodiť výnimku */ }
+    }
+
+    // ---- registrácia listenerov ----
+    if (hasEvents) {
+      win.addEventListener('keydown', onKeyDown, false);
+      win.addEventListener('keyup', onKeyUp, false);
+      win.addEventListener('click', onClick, false);
+      win.addEventListener('touchstart', onTouchStart, { passive: false });
+      win.addEventListener('touchmove', onTouchMove, { passive: false });
+      win.addEventListener('touchend', onTouchEnd, { passive: false });
+      win.addEventListener('touchcancel', onTouchCancel, { passive: false });
+    }
+
+    var pollTimer = null;
+    if (typeof win.setInterval === 'function') {
+      try { pollTimer = win.setInterval(pollPad, POLL_MS); } catch (e) { pollTimer = null; }
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (hasEvents) {
+        try {
+          win.removeEventListener('keydown', onKeyDown, false);
+          win.removeEventListener('keyup', onKeyUp, false);
+          win.removeEventListener('click', onClick, false);
+          win.removeEventListener('touchstart', onTouchStart, { passive: false });
+          win.removeEventListener('touchmove', onTouchMove, { passive: false });
+          win.removeEventListener('touchend', onTouchEnd, { passive: false });
+          win.removeEventListener('touchcancel', onTouchCancel, { passive: false });
+        } catch (e) { /* ignore */ }
+      }
+      if (pollTimer !== null && pollTimer !== undefined) {
+        try { win.clearInterval(pollTimer); } catch (e) { /* ignore */ }
+        pollTimer = null;
+      }
+      touch = null;
+      resetPad();
+      h = {};
+    }
+
+    return { destroy: destroy };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===================== render.js ===================== */
+/* Paper Box – vykreslenie hry (svet + HUD) na canvas 2D.
+ * Rozhranie: PB.Render.create(canvas) -> { resize, reset, event, draw }
+ * Render iba číta herný stav, nikdy ho nemení. ES2017-safe, bez závislostí.
+ */
+(function (root) {
+  'use strict';
+  var PB = root.PB = root.PB || {};
+
+  var TAU = Math.PI * 2;
+  var VIEW_H = 42;              // vertikálne vidno 42 buniek (výška bunky = h / 42)
+  var TEX_CELL = 12;            // px na bunku v cache území (off-screen canvas)
+  var MINI_SIZE = 240;          // px minimapy (cache)
+  var MAX_PARTICLES = 460;
+  var MAX_RINGS = 32;
+  var MAX_FLOATERS = 28;
+  var MAX_PENDING = 64;
+
+  var PANEL_BG = 'rgba(24,20,32,0.90)';
+  var PANEL_BORDER = 'rgba(255,255,255,0.14)';
+  var GOLD = '#ffd23f';
+  var INK = '#2c2236';
+  var CREAM = '#fffdf7';
+
+  // ---------- čisté pomocné funkcie ----------
+  function parseHex(hex) {
+    if (typeof hex !== 'string') return [200, 200, 200];
+    var s = hex.charAt(0) === '#' ? hex.substring(1) : hex;
+    if (s.length === 3) s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+    var n = parseInt(s, 16);
+    if (isNaN(n)) return [200, 200, 200];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mixRgb(a, b, t) {
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t)
+    ];
+  }
+  function rgbCss(c, a) {
+    if (a == null) return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function easeOutCubic(t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); var q = 1 - t; return 1 - q * q * q; }
+  function easeOutBack(t) {
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+    var c1 = 1.70158, c3 = c1 + 1, p = t - 1;
+    return 1 + c3 * p * p * p + c1 * p * p;
+  }
+  // zaoblený obdĺžnik (bez ctx.roundRect kvôli starším WebView)
+  function rrPath(c, x, y, ww, hh, r) {
+    if (r > ww * 0.5) r = ww * 0.5;
+    if (r > hh * 0.5) r = hh * 0.5;
+    if (r < 0) r = 0;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + ww - r, y);
+    c.quadraticCurveTo(x + ww, y, x + ww, y + r);
+    c.lineTo(x + ww, y + hh - r);
+    c.quadraticCurveTo(x + ww, y + hh, x + ww - r, y + hh);
+    c.lineTo(x + r, y + hh);
+    c.quadraticCurveTo(x, y + hh, x, y + hh - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  PB.Render = {
+    create: function (canvas) {
+      if (!canvas || !canvas.getContext) throw new Error('PB.Render.create: chýba canvas');
+      var ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('PB.Render.create: canvas 2D nie je dostupný');
+
+      // ---------- rozmery / štýly ----------
+      var w = 1280, h = 720, dpr = 1, u = 1, cellPx = 720 / VIEW_H;
+      var fonts = {};
+      var bg = { canvas: null, ctx: null, valid: false };
+      var grainPattern = null;
+      var hintW = 0;
+      // cache mriežky (dlaždica 10x10 buniek -> pattern vykreslený jedným fillRect)
+      var gridPat = null, gridTileCss = 0;
+
+      // ---------- kamera ----------
+      var camX = 60, camY = 60, camValid = false, wasAlive = false;
+
+      // ---------- animačný čas ----------
+      var t = 0;
+
+      // ---------- efekty (pooly – žiadne alokácie za frame) ----------
+      var parts = [], partNext = 0;
+      for (var pi = 0; pi < MAX_PARTICLES; pi++) {
+        parts.push({ active: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 0.2, rot: 0, spin: 0, color: '#fff', grav: 0, drag: 0, wob: 0 });
+      }
+      var rings = [], ringNext = 0;
+      for (var ri = 0; ri < MAX_RINGS; ri++) {
+        rings.push({ active: false, x: 0, y: 0, r0: 0, r1: 1, life: 0, max: 1, delay: 0, color: '#fff', alpha: 1, width: 0.2 });
+      }
+      var floats = [], floatNext = 0;
+      for (var fi = 0; fi < MAX_FLOATERS; fi++) {
+        floats.push({ active: false, x: 0, y: 0, text: '', color: '#fff', stroke: '#000', sizeU: 17, life: 0, max: 1, rise: 1.3 });
+      }
+      var pending = [];
+      var shake = 0;                // otras kamery v bunkách
+      var flashColor = '#ffffff', flashA = 0;
+
+      // ---------- HUD stav ----------
+      var pctShown = 0, pctInit = false, pctPop = 0;
+      var lbKey = '', lbOrder = [];
+      var lastDeath = null;         // { cause, by }
+      var deathAnim = 0;            // 0..1 pop-in panelu smrti
+      var aliveById = [];
+      var popById = [];
+
+      // ---------- cache území / minimapy ----------
+      var tex = { canvas: null, c: null, mini: null, mc: null, key: '', gridRef: null, N: 0 };
+
+      // ---------- cache farieb a gradientov ----------
+      var colorCache = {};
+      var gradCache = {};
+
+      function styleFor(hex) {
+        var st = colorCache[hex];
+        if (st) return st;
+        var c = parseHex(hex);
+        var light = mixRgb(c, [255, 255, 255], 0.58);
+        var softer = mixRgb(c, [255, 255, 255], 0.30);
+        var pale = mixRgb(c, [255, 255, 255], 0.82);
+        var deep = mixRgb(c, [22, 12, 34], 0.52);
+        st = {
+          base: rgbCss(c), rgb: c,
+          light: rgbCss(light), softer: rgbCss(softer), pale: rgbCss(pale),
+          deep: rgbCss(deep),
+          glow: rgbCss(light, 0.30),
+          core: rgbCss(mixRgb(c, [255, 255, 255], 0.72), 0.92),
+          soft: rgbCss(c, 0.16),
+          halo: rgbCss(light, 0.55),
+          burst: [rgbCss(light), rgbCss(c), rgbCss(softer)]
+        };
+        colorCache[hex] = st;
+        return st;
+      }
+      function bodyGrad(hex) {
+        var g = gradCache[hex];
+        if (g) return g;
+        var c = parseHex(hex);
+        var top = mixRgb(c, [255, 255, 255], 0.42);
+        var mid = mixRgb(c, [255, 255, 255], 0.06);
+        var bot = mixRgb(c, [15, 8, 40], 0.18);
+        g = ctx.createLinearGradient(0, -0.46, 0, 0.46);
+        g.addColorStop(0, rgbCss(top));
+        g.addColorStop(0.5, rgbCss(mid));
+        g.addColorStop(1, rgbCss(bot));
+        gradCache[hex] = g;
+        return g;
+      }
+
+      // ---------- resize ----------
+      function resize() {
+        var cssW = canvas.clientWidth, cssH = canvas.clientHeight;
+        if (!cssW || !cssH) {
+          cssW = (canvas.width ? canvas.width / Math.min(root.devicePixelRatio || 1, 2) : 0) || 1280;
+          cssH = (canvas.height ? canvas.height / Math.min(root.devicePixelRatio || 1, 2) : 0) || 720;
+        }
+        var nd = Math.min(root.devicePixelRatio || 1, 2);
+        if (!(nd > 0)) nd = 1;
+        w = Math.max(320, Math.round(cssW));
+        h = Math.max(180, Math.round(cssH));
+        dpr = nd;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        u = h / 720;
+        cellPx = h / VIEW_H;
+        buildFonts();
+        buildBackdrop();
+        buildGridPattern();
+        hintW = 0;
+      }
+
+      // mriežka sveta ako dlaždica 10 x 10 buniek (pattern; oveľa lacnejšie ako 120 čiar za frame)
+      function buildGridPattern() {
+        var gDev = cellPx * dpr;                       // zariadením px na bunku
+        var tileDev = Math.max(10, Math.round(10 * gDev));
+        var tc = document.createElement('canvas');
+        tc.width = tileDev; tc.height = tileDev;
+        var g = tc.getContext('2d');
+        var step = tileDev / 10;
+        var i, x, lw;
+        for (i = 0; i <= 10; i++) {
+          x = i * step;
+          if (i % 10 === 0) {
+            lw = 1.6 * dpr; g.fillStyle = 'rgba(80,62,40,0.165)';
+          } else {
+            lw = 1.15 * dpr; g.fillStyle = 'rgba(80,62,40,0.085)';
+          }
+          g.fillRect(x - lw * 0.5, 0, lw, tileDev);
+          g.fillRect(0, x - lw * 0.5, tileDev, lw);
+        }
+        gridPat = ctx.createPattern(tc, 'repeat');
+        gridTileCss = tileDev;             // dlaždica v zariadením px (kreslíme v device space)
+      }
+
+      function buildFonts() {
+        var F = PB.FONT;
+        function f(px) { return (px * u).toFixed(2) + 'px ' + F; }
+        fonts = {
+          kolo: 'bold ' + f(17),
+          big: 'bold ' + f(60),
+          label: 'bold ' + f(12.5),
+          goal: 'bold ' + f(13.5),
+          rowRank: 'bold ' + f(12.5),
+          rowName: 'bold ' + f(15),
+          rowPct: 'bold ' + f(15),
+          hint: 'bold ' + f(14.5),
+          deadTitle: 'bold ' + f(46),
+          deadSub: 'bold ' + f(24),
+          deadReason: '600 ' + f(16.5)
+        };
+      }
+
+      function makeGrainPattern(targetCtx) {
+        var pc = document.createElement('canvas');
+        pc.width = 180; pc.height = 180;
+        var p = pc.getContext('2d');
+        var rnd = PB.rng(90210);
+        var i, x, y, r, dark;
+        for (i = 0; i < 560; i++) {
+          x = rnd() * 180; y = rnd() * 180; r = 0.3 + rnd() * 1.15;
+          dark = rnd() < 0.55;
+          p.fillStyle = dark
+            ? 'rgba(96,78,54,' + (0.025 + rnd() * 0.045).toFixed(3) + ')'
+            : 'rgba(255,255,255,' + (0.10 + rnd() * 0.16).toFixed(3) + ')';
+          p.beginPath(); p.arc(x, y, r, 0, TAU); p.fill();
+        }
+        // jemné vlákna papiera
+        for (i = 0; i < 26; i++) {
+          x = rnd() * 180; y = rnd() * 180;
+          var len = 6 + rnd() * 16, ang = rnd() * TAU;
+          p.strokeStyle = rnd() < 0.5 ? 'rgba(96,78,54,0.035)' : 'rgba(255,255,255,0.13)';
+          p.lineWidth = 0.7;
+          p.beginPath(); p.moveTo(x, y); p.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); p.stroke();
+        }
+        return targetCtx.createPattern(pc, 'repeat');
+      }
+
+      function buildBackdrop() {
+        var W = canvas.width, H = canvas.height;
+        if (!bg.canvas) {
+          bg.canvas = document.createElement('canvas');
+          bg.ctx = bg.canvas.getContext('2d');
+        }
+        if (bg.canvas.width !== W || bg.canvas.height !== H) {
+          bg.canvas.width = W; bg.canvas.height = H;
+        }
+        var b = bg.ctx;
+        b.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // teplý papierový gradient
+        var g = b.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, Math.sqrt(w * w + h * h) * 0.62);
+        g.addColorStop(0, '#fbf9f4');
+        g.addColorStop(0.55, '#f5f1e9');
+        g.addColorStop(1, '#eae4d8');
+        b.fillStyle = g;
+        b.fillRect(0, 0, w, h);
+        // zrno papiera
+        if (!grainPattern) grainPattern = makeGrainPattern(b);
+        b.fillStyle = grainPattern;
+        b.fillRect(0, 0, w, h);
+        // teplý vignette
+        var vg = b.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.40, w * 0.5, h * 0.5, Math.sqrt(w * w + h * h) * 0.58);
+        vg.addColorStop(0, 'rgba(86,64,36,0)');
+        vg.addColorStop(1, 'rgba(86,64,36,0.17)');
+        b.fillStyle = vg;
+        b.fillRect(0, 0, w, h);
+        bg.valid = true;
+      }
+
+      // ======================= CACHE ÚZEMIA + MINIMAPY =======================
+      // Dlaždica územia pre danú farbu: základ + jemné bodky (2 bunky). Vzor sa priamo používa ako výplň
+      // behov buniek, takže netreba druhý priechod cez celý offscreen canvas.
+      var patCache = {};
+      function texPatternFor(hex, targetCtx) {
+        var item = patCache[hex];
+        if (item && item.owner === targetCtx) return item.pat;
+        var T = TEX_CELL * 2;
+        var pc = document.createElement('canvas');
+        pc.width = T; pc.height = T;
+        var p = pc.getContext('2d');
+        p.fillStyle = hex;
+        p.fillRect(0, 0, T, T);
+        p.fillStyle = 'rgba(255,255,255,0.062)';
+        p.beginPath();
+        p.arc(T * 0.25, T * 0.25, TEX_CELL * 0.17, 0, TAU);
+        p.arc(T * 0.75, T * 0.75, TEX_CELL * 0.17, 0, TAU);
+        p.fill();
+        p.fillStyle = 'rgba(20,10,30,0.05)';
+        p.beginPath();
+        p.arc(T * 0.75, T * 0.25, TEX_CELL * 0.11, 0, TAU);
+        p.arc(T * 0.25, T * 0.75, TEX_CELL * 0.11, 0, TAU);
+        p.fill();
+        var pat = targetCtx.createPattern(pc, 'repeat');
+        patCache[hex] = { owner: targetCtx, pat: pat };
+        return pat;
+      }
+
+      function ensureCaches(game) {
+        var players = game.players || [];
+        var sig = game.N + '|' + game.gridVersion + '|' + players.length + '|';
+        for (var i = 0; i < players.length; i++) sig += players[i].color + ',';
+        if (sig === tex.key && game.grid === tex.gridRef) return;
+        tex.key = sig;
+        tex.gridRef = game.grid;
+        tex.N = game.N;
+        buildTex(game);
+        buildMini(game);
+      }
+
+      function buildTex(game) {
+        var N = game.N, T = TEX_CELL, size = N * T;
+        if (!tex.canvas) {
+          tex.canvas = document.createElement('canvas');
+          tex.c = tex.canvas.getContext('2d');
+        }
+        if (tex.canvas.width !== size || tex.canvas.height !== size) {
+          tex.canvas.width = size; tex.canvas.height = size;
+        }
+        var c = tex.c;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.clearRect(0, 0, size, size);
+        var grid = game.grid, players = game.players || [];
+        var styles = [], i;
+        for (i = 0; i < players.length; i++) styles[players[i].id] = texPatternFor(players[i].color, c);
+        var y, x, row, id, x0;
+        // 1) plochy území (behy buniek) – priamo s bodkovaným vzorom farby hráča
+        for (y = 0; y < N; y++) {
+          row = y * N; x = 0;
+          while (x < N) {
+            id = grid[row + x];
+            if (!id) { x++; continue; }
+            x0 = x;
+            while (x < N && grid[row + x] === id) x++;
+            c.fillStyle = styles[id] || '#9a9a9a';
+            c.fillRect(x0 * T, y * T, (x - x0) * T, T);
+          }
+        }
+        // 2) tmavší okraj na hraniciach území (jedna cesta, jeden fill) – jemný „papierový“ rám
+        c.fillStyle = 'rgba(20,12,28,0.32)';
+        c.beginPath();
+        var e = 1.3;
+        for (y = 0; y < N; y++) {
+          row = y * N;
+          var rowNext = (y + 1 === N ? 0 : y + 1) * N;
+          for (x = 0; x < N; x++) {
+            id = grid[row + x];
+            if (!id) continue;
+            if (grid[row + (x + 1 === N ? 0 : x + 1)] !== id) c.rect((x + 1) * T - e, y * T, e, T);
+            if (grid[rowNext + x] !== id) c.rect(x * T, (y + 1) * T - e, T, e);
+          }
+        }
+        c.fill();
+      }
+
+      function buildMini(game) {
+        var S = MINI_SIZE, N = game.N, cs = S / N;
+        if (!tex.mini) {
+          tex.mini = document.createElement('canvas');
+          tex.mini.width = S; tex.mini.height = S;
+          tex.mc = tex.mini.getContext('2d');
+        }
+        var c = tex.mc;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.clearRect(0, 0, S, S);
+        var grid = game.grid, players = game.players || [];
+        var fills = [];
+        for (var i = 0; i < players.length; i++) fills[players[i].id] = players[i].color;
+        for (var y = 0; y < N; y++) {
+          var row = y * N, x = 0;
+          while (x < N) {
+            var id = grid[row + x];
+            if (!id) { x++; continue; }
+            var x0 = x;
+            while (x < N && grid[row + x] === id) x++;
+            c.fillStyle = fills[id] || '#9a9a9a';
+            c.fillRect(x0 * cs, y * cs, (x - x0) * cs, cs + 0.35);
+          }
+        }
+      }
+
+      // ======================= EFEKTY =======================
+      function addRing(x, y, r0, r1, life, color, alpha, width, delay) {
+        var r = rings[ringNext];
+        ringNext = (ringNext + 1) % MAX_RINGS;
+        r.active = true; r.x = x; r.y = y; r.r0 = r0; r.r1 = r1; r.life = life; r.max = life;
+        r.delay = delay || 0; r.color = color; r.alpha = alpha; r.width = width;
+      }
+      function addFloater(x, y, text, color, stroke, sizeU, life) {
+        var f = floats[floatNext];
+        floatNext = (floatNext + 1) % MAX_FLOATERS;
+        f.active = true; f.x = x; f.y = y; f.text = text; f.color = color; f.stroke = stroke;
+        f.sizeU = sizeU; f.life = life; f.max = life;
+      }
+      function spawnPart(kind, x, y, vx, vy, life, size, color, grav, drag, spin) {
+        var p = parts[partNext];
+        partNext = (partNext + 1) % MAX_PARTICLES;
+        p.active = true; p.kind = kind; p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+        p.life = life; p.max = life; p.size = size; p.color = color;
+        p.grav = grav; p.drag = drag; p.spin = spin; p.rot = Math.random() * TAU; p.wob = Math.random() * TAU;
+        return p;
+      }
+      function burst(x, y, st, big) {
+        var n = big ? 28 : 13, i, a, sp, col;
+        for (i = 0; i < n; i++) {
+          a = Math.random() * TAU;
+          sp = (big ? 2.4 : 1.7) + Math.random() * (big ? 7.6 : 4.8);
+          col = i % 5 === 0 ? '#ffffff' : st.burst[i % 3];
+          spawnPart(0, x, y, Math.cos(a) * sp, Math.sin(a) * sp - (big ? 1.4 : 0.6),
+            (big ? 0.5 : 0.4) + Math.random() * 0.55,
+            (big ? 0.10 : 0.08) + Math.random() * (big ? 0.17 : 0.11),
+            col, 6.5 + Math.random() * 4.5, 1.5, (Math.random() * 2 - 1) * 9);
+        }
+        var ns = big ? 14 : 7;
+        for (i = 0; i < ns; i++) {
+          a = Math.random() * TAU; sp = 3 + Math.random() * (big ? 8.5 : 5.5);
+          spawnPart(1, x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+            0.2 + Math.random() * 0.32, 0.05 + Math.random() * 0.065,
+            i % 2 ? st.light : '#ffffff', 0, 3.4, 0);
+        }
+      }
+      var CONFETTI = ['#ff2e63', '#2563eb', '#16a34a', '#f59e0b', '#8b5cf6', '#0891b2', '#ea580c', '#c026d3', '#65a30d', '#ffd23f', '#ffffff'];
+      function confetti(x, y, st) {
+        for (var i = 0; i < 170; i++) {
+          var a = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.7;
+          var sp = 3.0 + Math.random() * 10.5;
+          var col = i % 11 === 0 ? st.base : CONFETTI[(Math.random() * CONFETTI.length) | 0];
+          spawnPart(2, x + (Math.random() - 0.5) * 2.4, y + (Math.random() - 0.5) * 0.9,
+            Math.cos(a) * sp, Math.sin(a) * sp - 3.0,
+            2.0 + Math.random() * 1.8, 0.24 + Math.random() * 0.22,
+            col, 4.6 + Math.random() * 2.8, 0.72, (Math.random() * 2 - 1) * 11);
+        }
+      }
+
+      function updateFx(dt) {
+        var i, p;
+        if (dt > 0) {
+          for (i = 0; i < MAX_PARTICLES; i++) {
+            p = parts[i];
+            if (!p.active) continue;
+            p.life -= dt;
+            if (p.life <= 0) { p.active = false; continue; }
+            p.vy += p.grav * dt;
+            var dr = Math.exp(-p.drag * dt);
+            p.vx *= dr; p.vy *= dr;
+            p.x += p.vx * dt; p.y += p.vy * dt;
+            p.rot += p.spin * dt;
+          }
+          for (i = 0; i < MAX_RINGS; i++) {
+            var r = rings[i];
+            if (!r.active) continue;
+            if (r.delay > 0) { r.delay -= dt; if (r.delay > 0) continue; }
+            r.life -= dt;
+            if (r.life <= 0) r.active = false;
+          }
+          for (i = 0; i < MAX_FLOATERS; i++) {
+            var f = floats[i];
+            if (!f.active) continue;
+            f.life -= dt;
+            if (f.life <= 0) f.active = false;
+          }
+          if (shake > 0) { shake *= Math.exp(-dt * 6.5); if (shake < 0.012) shake = 0; }
+          if (flashA > 0) { flashA *= Math.exp(-dt * 7.5); if (flashA < 0.004) flashA = 0; }
+        }
+      }
+
+      // ======================= UDALOSTI =======================
+      function event(ev) {
+        if (!ev || !ev.type) return;
+        if (pending.length >= MAX_PENDING) pending.shift();
+        pending.push(ev);
+      }
+
+      function findPlayer(players, id) {
+        for (var i = 0; i < players.length; i++) if (players[i].id === id) return players[i];
+        return null;
+      }
+
+      function processEvents(game) {
+        if (!pending.length) return;
+        var list = pending;
+        pending = [];
+        var N = game.N, players = game.players || [];
+        if (!players.length) return;
+        var human = players[0], humanId = human.id;
+        var areaInv = 1 / (N * N);
+        for (var k = 0; k < list.length; k++) {
+          var ev = list[k];
+          if (!ev || !ev.type) continue;
+          var type = ev.type;
+          if (type === 'capture') {
+            var cp = findPlayer(players, ev.playerId);
+            var cst = styleFor(cp ? cp.color : '#888888');
+            var isH = ev.playerId === humanId;
+            var cxp = ev.x, cyp = ev.y;
+            addRing(cxp, cyp, 0.5, isH ? 6.8 : 3.8, isH ? 0.66 : 0.52, cst.light, isH ? 0.24 : 0.13, isH ? 0.46 : 0.26, 0);
+            addRing(cxp, cyp, 0.2, isH ? 4.2 : 2.6, isH ? 0.44 : 0.34, '#ffffff', isH ? 0.6 : 0.3, isH ? 0.16 : 0.09, 0.09);
+            var gained = ev.gained || 0;
+            if (gained > 0) {
+              addFloater(cxp, cyp - (isH ? 1.35 : 0.85), '+' + PB.util.pctText(gained * areaInv), isH ? '#ffffff' : cst.pale, isH ? cst.deep : 'rgba(20,14,26,0.85)', isH ? 30 : 17, isH ? 1.35 : 0.95);
+            }
+            if (isH) pctPop = 1;
+          } else if (type === 'death') {
+            var dp = findPlayer(players, ev.playerId);
+            var dst = styleFor(dp ? dp.color : '#888888');
+            var isHD = ev.playerId === humanId;
+            burst(ev.x, ev.y, dst, isHD);
+            addRing(ev.x, ev.y, 0.3, isHD ? 4.8 : 3.0, 0.48, dst.light, isHD ? 0.62 : 0.32, isHD ? 0.32 : 0.18, 0);
+            addRing(ev.x, ev.y, 0.1, isHD ? 2.6 : 1.8, 0.34, '#ffffff', isHD ? 0.65 : 0.35, 0.12, 0.05);
+            if (isHD) {
+              flashColor = dst.light; flashA = 0.26;
+              shake = Math.min(shake + 0.62, 0.95);
+              lastDeath = { cause: ev.cause, by: ev.by };
+              deathAnim = 0;
+              pctPop = 1;
+            } else {
+              var dd = PB.util.wrapDist(ev.x, ev.y, camX, camY, N);
+              if (dd < 30) {
+                shake = Math.min(shake + 0.13, 0.5);
+                flashColor = dst.light; flashA = Math.max(flashA, 0.055);
+              }
+            }
+          } else if (type === 'respawn') {
+            var rp = findPlayer(players, ev.playerId);
+            var rst = styleFor(rp ? rp.color : '#888888');
+            popById[ev.playerId] = 1;
+            addRing(ev.x, ev.y, 0.2, 2.9, 0.52, rst.light, 0.6, 0.26, 0);
+            addRing(ev.x, ev.y, 0.1, 1.7, 0.38, '#ffffff', 0.55, 0.13, 0.06);
+            for (var s = 0; s < 10; s++) {
+              var sa = Math.random() * TAU, ss = 1.6 + Math.random() * 3.4;
+              spawnPart(1, ev.x, ev.y, Math.cos(sa) * ss, Math.sin(sa) * ss, 0.32 + Math.random() * 0.3, 0.05 + Math.random() * 0.06, s % 2 ? rst.light : '#ffffff', 0, 2.6, 0);
+            }
+          } else if (type === 'roundwin') {
+            var wp = findPlayer(players, ev.playerId);
+            var wst = styleFor(wp ? wp.color : '#ff2e63');
+            var wx = wp ? wp.x : camX, wy = wp ? wp.y : camY;
+            confetti(ev.x != null ? ev.x : wx, ev.y != null ? ev.y : wy, wst);
+            addRing(wx, wy, 0.6, 8.5, 0.95, '#ffffff', 0.5, 0.5, 0);
+            addRing(wx, wy, 0.4, 5.5, 0.8, wst.light, 0.5, 0.34, 0.12);
+            flashColor = '#ffffff'; flashA = Math.max(flashA, 0.16);
+          }
+        }
+      }
+
+      // ======================= RESET =======================
+      function reset() {
+        camValid = false; wasAlive = false;
+        pending = [];
+        for (var i = 0; i < MAX_PARTICLES; i++) parts[i].active = false;
+        for (i = 0; i < MAX_RINGS; i++) rings[i].active = false;
+        for (i = 0; i < MAX_FLOATERS; i++) floats[i].active = false;
+        partNext = 0; ringNext = 0; floatNext = 0;
+        shake = 0; flashA = 0; flashColor = '#ffffff';
+        lastDeath = null; deathAnim = 0;
+        aliveById = []; popById = [];
+        pctInit = false; pctPop = 0; pctShown = 0;
+        lbKey = ''; lbOrder = [];
+        tex.key = ''; tex.gridRef = null;
+        t = 0;
+      }
+
+      // ======================= SVET =======================
+      function drawBackground() {
+        if (bg.canvas) ctx.drawImage(bg.canvas, 0, 0, w, h);
+        else { ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, w, h); }
+      }
+
+      function drawGridWorld() {
+        if (!gridPat) buildGridPattern();
+        var step = gridTileCss, d = dpr;
+        // kreslíme v zariadením px, aby dlaždica patternu sedela 1:1 (žiadne rozťahovanie)
+        var ox = ((w * d * 0.5 + camOffX * d - camX * cellPx * d) % step + step) % step;
+        var oy = ((h * d * 0.5 + camOffY * d - camY * cellPx * d) % step + step) % step;
+        // celočíselný posun = pattern sa iba kopíruje (subpixelový posun by vynútil filtrovanie a je ~10x pomalsi)
+        ox = Math.round(ox) % step;
+        oy = Math.round(oy) % step;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.translate(ox, oy);
+        ctx.fillStyle = gridPat;
+        ctx.fillRect(-ox, -oy, w * d, h * d);
+        ctx.restore();
+      }
+
+      // offsety otrasu kamery v screen px (vyplní draw)
+      var camOffX = 0, camOffY = 0;
+
+      function drawTerritoryWorld(game) {
+        if (!tex.canvas) return;
+        var N = game.N;
+        var hw = w / (2 * cellPx) + 1.5, hh = h / (2 * cellPx) + 1.5;
+        var x0 = camX - hw, x1 = camX + hw, y0 = camY - hh, y1 = camY + hh;
+        var ix0 = Math.floor(x0 / N), ix1 = Math.floor(x1 / N), iy0 = Math.floor(y0 / N), iy1 = Math.floor(y1 / N);
+        // cache je 12 px/bunka a vždy sa zvačšuje (cellPx >= 12) -> nearest drží hrany ostré a je ~4x lacnejší
+        var prevSmooth = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = cellPx * dpr < TEX_CELL;
+        for (var iy = iy0; iy <= iy1; iy++) {
+          var dy = iy * N;
+          if (dy > y1 || dy + N < y0) continue;
+          for (var ix = ix0; ix <= ix1; ix++) {
+            var dx = ix * N;
+            if (dx > x1 || dx + N < x0) continue;
+            ctx.drawImage(tex.canvas, dx, dy, N, N);
+          }
+        }
+        ctx.imageSmoothingEnabled = prevSmooth;
+      }
+
+      // pomocný buffer pre rozbalené body stopy (aby sme nealokovali každý frame)
+      var trailPts = new Float64Array(1024);
+      function ensureTrailScratch(n) {
+        if (trailPts.length < n) {
+          var cap = trailPts.length;
+          while (cap < n) cap *= 2;
+          trailPts = new Float64Array(cap);
+        }
+      }
+
+      function drawTrailsWorld(game) {
+        var N = game.N, players = game.players || [];
+        var hw = w / (2 * cellPx) + 2, hh = h / (2 * cellPx) + 2;
+        var x0 = camX - hw, x1 = camX + hw, y0 = camY - hh, y1 = camY + hh;
+        for (var i = 0; i < players.length; i++) {
+          var p = players[i];
+          if (!p.alive || !p.trail || !p.trail.length) continue;
+          var st = styleFor(p.color);
+          var tr = p.trail, m = tr.length;
+          ensureTrailScratch(m + 4);
+          var n = 0, px = p.trailStartX, py = p.trailStartY;
+          var minX = px, maxX = px, minY = py, maxY = py;
+          trailPts[0] = px; trailPts[1] = py; n = 1;
+          for (var k = 0; k < m; k++) {
+            var idx = tr[k];
+            var tx = (idx % N) + 0.5, ty = ((idx / N) | 0) + 0.5;
+            var nx = px + PB.util.wrapDelta(tx - px, N), ny = py + PB.util.wrapDelta(ty - py, N);
+            if (Math.abs(nx - px) + Math.abs(ny - py) < 0.02) continue;
+            trailPts[n * 2] = nx; trailPts[n * 2 + 1] = ny; n++;
+            if (nx < minX) minX = nx; if (nx > maxX) maxX = nx;
+            if (ny < minY) minY = ny; if (ny > maxY) maxY = ny;
+            px = nx; py = ny;
+          }
+          // koniec stopy = aktuálna pozícia hráča (rozbalená nadväzne na posledný bod)
+          var ex = px + PB.util.wrapDelta(p.x - px, N), ey = py + PB.util.wrapDelta(p.y - py, N);
+          if (Math.abs(ex - px) + Math.abs(ey - py) > 0.02) {
+            trailPts[n * 2] = ex; trailPts[n * 2 + 1] = ey; n++;
+            if (ex < minX) minX = ex; if (ex > maxX) maxX = ex;
+            if (ey < minY) minY = ey; if (ey > maxY) maxY = ey;
+          }
+          if (n < 2) continue;
+          // kópie posunuté o násobky N (torus)
+          var kx0 = Math.floor((x0 - maxX) / N) - 1, kx1 = Math.ceil((x1 - minX) / N) + 1;
+          var ky0 = Math.floor((y0 - maxY) / N) - 1, ky1 = Math.ceil((y1 - minY) / N) + 1;
+          for (var ky = ky0; ky <= ky1; ky++) {
+            var oy = ky * N;
+            if (maxY + oy < y0 || minY + oy > y1) continue;
+            for (var kx = kx0; kx <= kx1; kx++) {
+              var ox = kx * N;
+              if (maxX + ox < x0 || minX + ox > x1) continue;
+              ctx.save();
+              ctx.translate(ox, oy);
+              ctx.lineJoin = 'round';
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(trailPts[0], trailPts[1]);
+              for (var q = 1; q < n; q++) ctx.lineTo(trailPts[q * 2], trailPts[q * 2 + 1]);
+              // žiara
+              ctx.strokeStyle = st.glow; ctx.lineWidth = 1.34; ctx.stroke();
+              // telo stopy
+              ctx.strokeStyle = st.base; ctx.lineWidth = 0.72; ctx.stroke();
+              // svetlé jadro
+              ctx.strokeStyle = st.core; ctx.lineWidth = 0.30; ctx.stroke();
+              // štartová bodka
+              ctx.fillStyle = st.base;
+              ctx.beginPath(); ctx.arc(trailPts[0], trailPts[1], 0.40, 0, TAU); ctx.fill();
+              ctx.fillStyle = st.core;
+              ctx.beginPath(); ctx.arc(trailPts[0], trailPts[1], 0.17, 0, TAU); ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      function drawCrown(cx, cy, s, rot) {
+        if (s < 2) return;
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (rot) ctx.rotate(rot);
+        ctx.scale(s, s);
+        // telo koruny
+        ctx.beginPath();
+        ctx.moveTo(-0.54, 0.34);
+        ctx.lineTo(-0.64, -0.28);
+        ctx.lineTo(-0.28, 0.04);
+        ctx.lineTo(0, -0.44);
+        ctx.lineTo(0.28, 0.04);
+        ctx.lineTo(0.64, -0.28);
+        ctx.lineTo(0.54, 0.34);
+        ctx.closePath();
+        ctx.fillStyle = GOLD;
+        ctx.fill();
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#8a5600';
+        ctx.lineWidth = 0.13;
+        ctx.stroke();
+        // spodná stuha
+        rrPath(ctx, -0.54, 0.16, 1.08, 0.22, 0.07);
+        ctx.fillStyle = '#f5a800';
+        ctx.fill();
+        ctx.lineWidth = 0.10;
+        ctx.stroke();
+        // guličky na hrotoch
+        ctx.fillStyle = GOLD;
+        ctx.beginPath();
+        ctx.arc(-0.64, -0.28, 0.12, 0, TAU);
+        ctx.arc(0, -0.45, 0.12, 0, TAU);
+        ctx.arc(0.64, -0.28, 0.12, 0, TAU);
+        ctx.fill();
+        ctx.lineWidth = 0.085;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPlayers(game, shx, shy) {
+        var N = game.N, players = game.players || [];
+        var cx = w * 0.5 + shx, cy = h * 0.5 + shy, Wpx = N * cellPx;
+        var leader = null, li, lp;
+        for (li = 0; li < players.length; li++) {
+          lp = players[li];
+          if (!lp.alive) continue;
+          if (!leader || lp.territory > leader.territory) leader = lp;
+        }
+        var pad = 2.4 * cellPx;
+        for (var i = 0; i < players.length; i++) {
+          var p = players[i];
+          if (!p.alive) continue;
+          var isHuman = i === 0;
+          var st = styleFor(p.color);
+          var sx = (p.x - camX) * cellPx + cx, sy = (p.y - camY) * cellPx + cy;
+          var kx0 = Math.ceil((-pad - sx) / Wpx), kx1 = Math.floor((w + pad - sx) / Wpx);
+          var ky0 = Math.ceil((-pad - sy) / Wpx), ky1 = Math.floor((h + pad - sy) / Wpx);
+          if (kx1 < kx0 || ky1 < ky0) continue;
+          var pop = popById[p.id] || 0;
+          var popS = pop > 0 ? 1 + 0.46 * Math.sin((1 - pop) * Math.PI) : 1;
+          var dirV = PB.util.dirs[p.dir] || PB.util.dirs.right;
+          var dx = dirV.x, dy = dirV.y, nx = -dy, ny = dx;
+          var bob = Math.sin(t * (isHuman ? 5.2 : 4.6) + i * 1.9) * 0.016;
+          var tilt = Math.sin(t * 7.1 + i * 1.7) * 0.03;
+          var cycle = (t * 0.78 + i * 0.63 + 0.9) % 3.6;
+          var blink = cycle < 0.12 ? Math.max(0.08, Math.abs(cycle - 0.06) / 0.06) : 1;
+          var sc = cellPx * popS * (isHuman ? (1.0 + 0.018 * Math.sin(t * 3.4)) : 0.94);
+          for (var ky = ky0; ky <= ky1; ky++) {
+            for (var kx = kx0; kx <= kx1; kx++) {
+              var px = sx + kx * Wpx, py = sy + ky * Wpx;
+              // svätožiara hráča (pulz)
+              if (isHuman) {
+                var hr = (0.86 + 0.05 * Math.sin(t * 3.4)) * sc;
+                ctx.fillStyle = st.soft;
+                ctx.beginPath(); ctx.arc(px, py + 0.04 * sc, hr, 0, TAU); ctx.fill();
+                ctx.strokeStyle = st.halo; ctx.lineWidth = 2.2 * u;
+                ctx.beginPath(); ctx.arc(px, py + 0.04 * sc, hr, 0, TAU); ctx.stroke();
+              }
+              // mäkký tieň pod postavičkou
+              ctx.fillStyle = 'rgba(48,33,18,0.20)';
+              ctx.beginPath(); ctx.ellipse(px, py + 0.43 * sc, 0.42 * sc, 0.13 * sc, 0, 0, TAU); ctx.fill();
+              // telo postavičky v lokálnych jednotkách (1 = bunka)
+              ctx.save();
+              ctx.translate(px, py + bob * sc);
+              ctx.rotate(tilt);
+              ctx.scale(sc, sc);
+              // smerový „papierový“ výbežok (za telom)
+              ctx.beginPath();
+              ctx.moveTo(dx * 0.30 + nx * 0.25, dy * 0.30 + ny * 0.25);
+              ctx.lineTo(dx * 0.66, dy * 0.66);
+              ctx.lineTo(dx * 0.30 - nx * 0.25, dy * 0.30 - ny * 0.25);
+              ctx.closePath();
+              ctx.fillStyle = st.base; ctx.fill();
+              ctx.strokeStyle = CREAM; ctx.lineWidth = 0.085; ctx.lineJoin = 'round'; ctx.stroke();
+              // telo
+              rrPath(ctx, -0.45, -0.45, 0.9, 0.9, 0.27);
+              ctx.fillStyle = bodyGrad(p.color); ctx.fill();
+              ctx.strokeStyle = CREAM; ctx.lineWidth = 0.085; ctx.stroke();
+              // lesk na papieri
+              ctx.fillStyle = 'rgba(255,255,255,0.26)';
+              ctx.beginPath(); ctx.ellipse(-0.12, -0.275, 0.23, 0.078, -0.14, 0, TAU); ctx.fill();
+              // oči
+              var exo = dx * 0.04, eyo = dy * 0.035;
+              for (var side = -1; side <= 1; side += 2) {
+                var cxE = side * 0.175 + exo * 0.5, cyE = -0.055 + eyo * 0.5;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.ellipse(cxE, cyE, 0.125, 0.148 * blink, 0, 0, TAU); ctx.fill();
+                ctx.strokeStyle = 'rgba(28,18,40,0.24)'; ctx.lineWidth = 0.024; ctx.stroke();
+                if (blink > 0.3) {
+                  ctx.fillStyle = INK;
+                  ctx.beginPath(); ctx.ellipse(cxE + dx * 0.05, cyE + dy * 0.046, 0.062, 0.07, 0, 0, TAU); ctx.fill();
+                  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                  ctx.beginPath(); ctx.arc(cxE + dx * 0.05 - 0.022, cyE + dy * 0.046 - 0.028, 0.021, 0, TAU); ctx.fill();
+                }
+              }
+              // úsmev
+              ctx.strokeStyle = 'rgba(38,26,48,0.62)';
+              ctx.lineWidth = 0.044; ctx.lineCap = 'round';
+              ctx.beginPath(); ctx.arc(0, 0.135, 0.078, Math.PI * 0.16, Math.PI * 0.84); ctx.stroke();
+              ctx.restore();
+              // korunka pre lídra
+              if (p === leader && p.territory > 0) {
+                drawCrown(px, py - 0.70 * sc + bob * sc, 0.62 * sc, tilt * 1.5);
+              }
+            }
+          }
+        }
+      }
+
+      function drawRingsAndParts(game, cx, cy) {
+        var N = game.N, i, r, p;
+        // prstence
+        for (i = 0; i < MAX_RINGS; i++) {
+          r = rings[i];
+          if (!r.active || r.delay > 0) continue;
+          var prog = 1 - r.life / r.max;
+          if (prog < 0) prog = 0; else if (prog > 1) prog = 1;
+          var e = easeOutCubic(prog);
+          var rad = (r.r0 + (r.r1 - r.r0) * e) * cellPx;
+          if (rad < 0.5) continue;
+          var wx = r.x + Math.round((camX - r.x) / N) * N;
+          var wy = r.y + Math.round((camY - r.y) / N) * N;
+          var sx = (wx - camX) * cellPx + cx, sy = (wy - camY) * cellPx + cy;
+          if (sx + rad < 0 || sx - rad > w || sy + rad < 0 || sy - rad > h) continue;
+          var a = r.alpha * Math.pow(1 - prog, 1.35);
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = r.color;
+          ctx.lineWidth = Math.max(1, r.width * cellPx * (0.5 + 0.5 * (1 - prog)));
+          ctx.beginPath(); ctx.arc(sx, sy, rad, 0, TAU); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        // častice (papieriky, iskry, konfety)
+        for (i = 0; i < MAX_PARTICLES; i++) {
+          p = parts[i];
+          if (!p.active) continue;
+          var pwx = p.x + Math.round((camX - p.x) / N) * N;
+          var pwy = p.y + Math.round((camY - p.y) / N) * N;
+          var psx = (pwx - camX) * cellPx + cx, psy = (pwy - camY) * cellPx + cy;
+          var sz = p.size * cellPx;
+          var m = sz * 2 + 4;
+          if (psx < -m || psx > w + m || psy < -m || psy > h + m) continue;
+          var al = p.kind === 1 ? Math.min(1, p.life / (p.max * 0.6)) : Math.min(1, p.life / (p.max * 0.3));
+          if (p.kind === 0) {
+            ctx.globalAlpha = al;
+            ctx.fillStyle = p.color;
+            ctx.save(); ctx.translate(psx, psy); ctx.rotate(p.rot);
+            rrPath(ctx, -sz * 0.5, -sz * 0.5, sz, sz, sz * 0.28); ctx.fill();
+            ctx.restore();
+          } else if (p.kind === 1) {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = al * 0.35;
+            ctx.beginPath(); ctx.arc(psx, psy, sz * 1.9, 0, TAU); ctx.fill();
+            ctx.globalAlpha = al;
+            ctx.beginPath(); ctx.arc(psx, psy, sz, 0, TAU); ctx.fill();
+          } else {
+            var flip = 0.35 + 0.65 * Math.abs(Math.cos(p.rot * 1.35 + p.wob));
+            ctx.globalAlpha = al;
+            ctx.fillStyle = p.color;
+            ctx.save(); ctx.translate(psx, psy); ctx.rotate(p.rot); ctx.scale(1, flip);
+            ctx.fillRect(-sz * 0.5, -sz * 0.34, sz, sz * 0.68);
+            ctx.restore();
+          }
+        }
+        ctx.globalAlpha = 1;
+        // plávajúce čísla
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (i = 0; i < MAX_FLOATERS; i++) {
+          var f = floats[i];
+          if (!f.active) continue;
+          var fp = 1 - f.life / f.max;
+          var rise = easeOutCubic(fp) * f.rise;
+          var fwx = f.x + Math.round((camX - f.x) / N) * N;
+          var fwy = f.y - rise + Math.round((camY - (f.y - rise)) / N) * N;
+          var fsx = (fwx - camX) * cellPx + cx, fsy = (fwy - camY) * cellPx + cy;
+          var fpad = f.sizeU * u * 2 + 20;
+          if (fsx < -fpad || fsx > w + fpad || fsy < -fpad || fsy > h + fpad) continue;
+          var pin = fp < 0.18 ? easeOutBack(fp / 0.18) : 1;
+          var fsc = 0.5 + 0.5 * pin;
+          var fa = fp > 0.7 ? Math.max(0, (1 - fp) / 0.3) : Math.min(1, fp / 0.06);
+          var fpx = f.sizeU * u * fsc;
+          ctx.globalAlpha = Math.max(0, Math.min(1, fa));
+          ctx.font = 'bold ' + fpx.toFixed(2) + 'px ' + PB.FONT;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = f.stroke;
+          ctx.lineWidth = Math.max(2, fpx * 0.19);
+          ctx.strokeText(f.text, fsx, fsy);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, fsx, fsy);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // ======================= HUD =======================
+      function panel(x, y, ww, hh, r, fill, border, shadow) {
+        if (shadow !== false) {
+          ctx.fillStyle = 'rgba(35,22,18,0.10)';
+          rrPath(ctx, x - 2 * u, y + 3 * u, ww + 4 * u, hh + 2 * u, r + 2 * u); ctx.fill();
+          ctx.fillStyle = 'rgba(35,22,18,0.13)';
+          rrPath(ctx, x, y + 6 * u, ww, hh, r); ctx.fill();
+        }
+        ctx.fillStyle = fill || PANEL_BG;
+        rrPath(ctx, x, y, ww, hh, r); ctx.fill();
+        if (border !== false) {
+          ctx.strokeStyle = border || PANEL_BORDER;
+          ctx.lineWidth = 1.4 * u;
+          rrPath(ctx, x + 0.7 * u, y + 0.7 * u, ww - 1.4 * u, hh - 1.4 * u, Math.max(1, r - 0.7 * u));
+          ctx.stroke();
+        }
+      }
+
+      function drawPillBar(x, y, ww, hh, frac, color) {
+        var r = hh * 0.5;
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        rrPath(ctx, x, y, ww, hh, r); ctx.fill();
+        frac = clamp(frac, 0, 1);
+        if (frac <= 0) return;
+        var fw = ww * frac;
+        if (fw < 3 * u) fw = 3 * u;
+        ctx.fillStyle = color;
+        rrPath(ctx, x, y, fw, hh, Math.min(r, fw * 0.5)); ctx.fill();
+        // jemný lesk hore
+        if (fw > hh * 1.2) {
+          ctx.fillStyle = 'rgba(255,255,255,0.24)';
+          rrPath(ctx, x + r * 0.6, y + hh * 0.16, fw - r * 1.2, hh * 0.26, hh * 0.13); ctx.fill();
+        }
+      }
+
+      function drawHud(game, human, dt) {
+        var N = game.N, players = game.players || [], area = N * N;
+        var humanId = human.id, st = styleFor(human.color);
+        var pct = (human.territory || 0) / area;
+        var target = (game.options && game.options.targetPct) || PB.CONFIG.TARGET_PCT || 0.70;
+        var m = 24 * u, pad = 20 * u;
+
+        // vyhladené percento + pop
+        if (!pctInit) { pctShown = pct; pctInit = true; pctPop = 0; }
+        if (dt > 0) {
+          pctShown += (pct - pctShown) * (1 - Math.exp(-dt * 9));
+          if (Math.abs(pct - pctShown) < 0.00006) pctShown = pct;
+          if (pctPop > 0) { pctPop -= dt / 0.38; if (pctPop < 0) pctPop = 0; }
+        }
+        var pScale = 1 + 0.13 * pctPop;
+
+        // ---------- VĽAVO HORE: kolo, %, progress ----------
+        var lx = m, ly = m, lw = 292 * u, lh = 206 * u;
+        panel(lx, ly, lw, lh, 22 * u);
+        // farebný akcent hráča
+        ctx.fillStyle = st.base;
+        rrPath(ctx, lx + 13 * u, ly + 20 * u, 5 * u, lh - 40 * u, 2.5 * u); ctx.fill();
+        var tx = lx + 31 * u;
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = fonts.kolo;
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.fillText('KOLO ' + (game.round || 1), tx, ly + 31 * u);
+
+        ctx.save();
+        ctx.translate(tx, ly + 104 * u);
+        ctx.scale(pScale, pScale);
+        ctx.font = fonts.big;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(PB.util.pctText(pctShown), 0, 0);
+        ctx.restore();
+
+        ctx.textBaseline = 'middle';
+        ctx.font = fonts.label;
+        ctx.fillStyle = 'rgba(255,255,255,0.60)';
+        ctx.fillText('TVOJE ÚZEMIE', tx, ly + 132 * u);
+
+        var barX = tx, barW = lw - 31 * u - pad, barH = 13 * u, barY = ly + 174 * u;
+        var reached = pct >= target - 1e-9;
+        ctx.font = fonts.goal;
+        ctx.fillStyle = reached ? '#ffe08a' : 'rgba(255,255,255,0.80)';
+        ctx.fillText('CIEĽ ' + Math.round(target * 100) + ' %', tx, ly + 160 * u);
+        drawPillBar(barX, barY, barW, barH, pct, st.base);
+        // značka cieľa
+        var mkX = barX + barW * clamp(target, 0.02, 1);
+        ctx.fillStyle = 'rgba(20,12,25,0.55)';
+        rrPath(ctx, mkX - 3.2 * u, barY - 7 * u, 6.4 * u, barH + 14 * u, 3.2 * u); ctx.fill();
+        ctx.fillStyle = GOLD;
+        rrPath(ctx, mkX - 2.0 * u, barY - 5.5 * u, 4.0 * u, barH + 11 * u, 2.0 * u); ctx.fill();
+
+        // ---------- VPRAVO HORE: minimapa + rebríček ----------
+        var rw = 254 * u, rx = w - m - rw, ry = m;
+        var mmPad = 16 * u, mmSize = 158 * u, mmH = mmSize + 2 * mmPad;
+        panel(rx, ry, rw, mmH, 20 * u);
+        var mmX = rx + (rw - mmSize) * 0.5, mmY = ry + mmPad;
+        ctx.save();
+        rrPath(ctx, mmX, mmY, mmSize, mmSize, 12 * u);
+        ctx.clip();
+        ctx.fillStyle = '#efeae0';
+        ctx.fillRect(mmX, mmY, mmSize, mmSize);
+        if (tex.mini) ctx.drawImage(tex.mini, mmX, mmY, mmSize, mmSize);
+        // bodky hráčov
+        var i, p;
+        for (i = 0; i < players.length; i++) {
+          p = players[i];
+          if (i === 0 || !p.alive) continue;
+          var bx = mmX + (PB.util.wrap(p.x, N) / N) * mmSize;
+          var by = mmY + (PB.util.wrap(p.y, N) / N) * mmSize;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(bx, by, 3.4 * u, 0, TAU); ctx.fill();
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(bx, by, 2.3 * u, 0, TAU); ctx.fill();
+        }
+        if (human.alive) {
+          var hx = mmX + (PB.util.wrap(human.x, N) / N) * mmSize;
+          var hy = mmY + (PB.util.wrap(human.y, N) / N) * mmSize;
+          var hrad = (5.6 + 0.9 * Math.sin(t * 4.2)) * u;
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.beginPath(); ctx.arc(hx, hy, hrad + 3.6 * u, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(hx, hy, hrad, 0, TAU); ctx.fill();
+          ctx.fillStyle = human.color;
+          ctx.beginPath(); ctx.arc(hx, hy, hrad - 2.0 * u, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 1.5 * u;
+        rrPath(ctx, mmX + 0.75 * u, mmY + 0.75 * u, mmSize - 1.5 * u, mmSize - 1.5 * u, 11.5 * u); ctx.stroke();
+
+        // rebríček
+        var sig = players.length + '|';
+        for (i = 0; i < players.length; i++) sig += players[i].territory + ',';
+        if (sig !== lbKey) {
+          lbKey = sig;
+          lbOrder = players.slice().sort(function (a, b) {
+            return (b.territory - a.territory) || (a.id - b.id);
+          });
+        }
+        var rowH = 29 * u, lbPad = 9 * u, rowCount = lbOrder.length;
+        var lbH = lbPad * 2 + rowH * rowCount;
+        var lbY = ry + mmH + 10 * u;
+        panel(rx, lbY, rw, lbH, 20 * u);
+        ctx.textBaseline = 'middle';
+        for (var k = 0; k < rowCount; k++) {
+          p = lbOrder[k];
+          var isH = p.id === humanId;
+          var rowY = lbY + lbPad + k * rowH;
+          var midY = rowY + rowH * 0.5;
+          ctx.save();
+          if (!p.alive) ctx.globalAlpha = 0.58;
+          if (isH) {
+            ctx.fillStyle = 'rgba(255,255,255,0.15)';
+            rrPath(ctx, rx + 6 * u, rowY + 1.5 * u, rw - 12 * u, rowH - 3 * u, 10 * u); ctx.fill();
+            ctx.fillStyle = styleFor(p.color).base;
+            rrPath(ctx, rx + 6 * u, rowY + 5.5 * u, 4 * u, rowH - 11 * u, 2 * u); ctx.fill();
+          }
+          // poradie
+          ctx.font = fonts.rowRank;
+          ctx.textAlign = 'left';
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.fillText((k + 1) + '.', rx + 17 * u, midY + 0.5 * u);
+          // farebný štítok
+          var chipX = rx + 42 * u, chipS = 16 * u, chipY = midY - chipS * 0.5;
+          ctx.fillStyle = p.color;
+          rrPath(ctx, chipX, chipY, chipS, chipS, 5 * u); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+          ctx.lineWidth = 1.5 * u;
+          rrPath(ctx, chipX + 0.75 * u, chipY + 0.75 * u, chipS - 1.5 * u, chipS - 1.5 * u, 4.3 * u); ctx.stroke();
+          // meno
+          ctx.font = fonts.rowName;
+          ctx.fillStyle = isH ? '#ffffff' : 'rgba(255,255,255,0.92)';
+          var nameX = rx + 66 * u;
+          ctx.fillText(p.name, nameX, midY + 0.5 * u);
+          // percento
+          ctx.font = fonts.rowPct;
+          ctx.textAlign = 'right';
+          ctx.fillStyle = isH ? '#ffffff' : 'rgba(255,255,255,0.88)';
+          ctx.fillText(PB.util.pctText((p.territory || 0) / area), rx + rw - 16 * u, midY + 0.5 * u);
+          ctx.restore();
+          // korunka pre prvého
+          if (k === 0) {
+            var nw = measureName(p.name);
+            drawCrown(nameX + nw + 15 * u, midY - 1.0 * u, 17 * u, 0);
+          }
+        }
+
+        // ---------- DOLE V STREDE: hint ----------
+        var el = game.elapsed || 0;
+        if (el < 25.5) {
+          var ha = 1;
+          if (el < 0.8) ha = el / 0.8;
+          if (el > 22.5) ha = Math.max(0, (25.5 - el) / 3);
+          ha = clamp(ha, 0, 1);
+          if (ha > 0.01) {
+            var hintText = 'ŠÍPKY = SMER   OK / P = PAUZA   M = ZVUK';
+            ctx.font = fonts.hint;
+            if (!hintW) hintW = ctx.measureText(hintText).width;
+            var hw2 = hintW + 46 * u, hh2 = 36 * u;
+            var hx2 = (w - hw2) * 0.5, hy2 = h - m - hh2;
+            ctx.save();
+            ctx.globalAlpha = ha;
+            panel(hx2, hy2, hw2, hh2, 18 * u, 'rgba(25,21,34,0.70)', 'rgba(255,255,255,0.10)', false);
+            ctx.font = fonts.hint;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillText(hintText, w * 0.5, hy2 + hh2 * 0.5 + 0.5 * u);
+            ctx.restore();
+          }
+        }
+
+        // ---------- PANEL SMRTI (stmavenie okolia kreslí draw() ešte pred HUD) ----------
+        if (!human.alive) {
+          var sc = 0.82 + 0.18 * easeOutBack(deathAnim);
+          var pa = Math.min(1, deathAnim * 2.4);
+          var reason = deathReason(game, lastDeath);
+          var pw = 440 * u, ph = (reason ? 190 * u : 152 * u);
+          var pcx = w * 0.5, pcy = h * 0.5 - 4 * u;
+          ctx.save();
+          ctx.globalAlpha = pa;
+          ctx.translate(pcx, pcy);
+          ctx.scale(sc, sc);
+          ctx.translate(-pcx, -pcy);
+          panel(pcx - pw * 0.5, pcy - ph * 0.5, pw, ph, 26 * u, 'rgba(22,15,28,0.93)', 'rgba(255,110,125,0.55)');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = fonts.deadTitle;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('UMREL SI!', pcx, pcy - ph * 0.5 + 48 * u);
+          var timer = human.respawnTimer || 0;
+          var sub;
+          if (timer > 0) {
+            sub = 'Ožiješ o ' + (Math.max(0, Math.ceil(timer * 10 - 1e-6) / 10)).toFixed(1).replace('.', ',') + ' s';
+          } else {
+            sub = 'Oživujem…';
+          }
+          ctx.font = fonts.deadSub;
+          ctx.fillStyle = timer > 0 ? '#ffd9a0' : '#9ff0c0';
+          ctx.fillText(sub, pcx, pcy - ph * 0.5 + (reason ? 94 * u : 98 * u));
+          if (reason) {
+            ctx.font = fonts.deadReason;
+            ctx.fillStyle = 'rgba(255,255,255,0.84)';
+            ctx.fillText(reason, pcx, pcy - ph * 0.5 + 132 * u);
+          }
+          ctx.restore();
+        } else {
+          deathAnim = 0;
+        }
+      }
+
+      var nameWCache = {};
+      function measureName(name) {
+        var key = fonts.rowName + '|' + name;
+        var v = nameWCache[key];
+        if (v == null) {
+          ctx.save();
+          ctx.font = fonts.rowName;
+          v = ctx.measureText(name).width;
+          ctx.restore();
+          nameWCache[key] = v;
+        }
+        return v;
+      }
+
+      function deathReason(game, info) {
+        if (!info) return '';
+        if (info.cause === 'self') return 'Vlastná stopa';
+        if (info.cause === 'headon') return 'Čelný stret';
+        if (info.cause === 'trail') {
+          var killer = findPlayer(game.players || [], info.by);
+          return 'Zrazil ťa ' + (killer ? killer.name : 'súper');
+        }
+        return '';
+      }
+
+      // ======================= DRAW =======================
+      function draw(game, dt, opts) {
+        if (!game || !game.players || !game.players.length) return;
+        if (!(dt > 0)) dt = 0; else if (dt > 0.05) dt = 0.05;
+        if (!bg.valid) resize();
+        t += dt;
+
+        var players = game.players;
+        var human = players[0];
+        var N = game.N || PB.CONFIG.GRID || 120;
+
+        // kamera
+        if (!camValid) {
+          camX = human.x; camY = human.y;
+          camValid = true; wasAlive = human.alive;
+        }
+        if (human.alive) {
+          if (!wasAlive) {
+            camX = human.x; camY = human.y;
+          } else if (dt > 0) {
+            var k = 1 - Math.exp(-dt * 9.5);
+            camX = PB.util.wrap(camX + PB.util.wrapDelta(human.x - camX, N) * k, N);
+            camY = PB.util.wrap(camY + PB.util.wrapDelta(human.y - camY, N) * k, N);
+          }
+          wasAlive = true;
+        } else {
+          wasAlive = false;
+        }
+
+        // cache území + minimapy
+        ensureCaches(game);
+
+        // udalosti (až tu poznáme N, mená a farby)
+        processEvents(game);
+
+        // pop animácie pri oživení / štarte (sledujeme prechod alive)
+        for (var i = 0; i < players.length; i++) {
+          var pl = players[i];
+          var was = aliveById[pl.id] === true;
+          if (pl.alive && !was) popById[pl.id] = 1;
+          aliveById[pl.id] = !!pl.alive;
+        }
+        if (dt > 0) {
+          for (var pid in popById) {
+            if (Object.prototype.hasOwnProperty.call(popById, pid) && popById[pid] > 0) {
+              popById[pid] -= dt / 0.42;
+              if (popById[pid] < 0) popById[pid] = 0;
+            }
+          }
+        }
+
+        updateFx(dt);
+
+        // otras kamery v px
+        var shx = 0, shy = 0;
+        if (shake > 0.001) {
+          shx = (Math.random() * 2 - 1) * shake * cellPx;
+          shy = (Math.random() * 2 - 1) * shake * cellPx;
+        }
+
+        // reset stavu kontextu
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.imageSmoothingEnabled = true;
+
+        // 1) papierové pozadie (cache)
+        drawBackground();
+
+        // 2) jemná mriežka buniek (cache pattern, zarovnaná na svet)
+        camOffX = shx; camOffY = shy;
+        drawGridWorld();
+
+        // 3) svet v transformácii kamery
+        ctx.save();
+        ctx.translate(w * 0.5 + shx, h * 0.5 + shy);
+        ctx.scale(cellPx, cellPx);
+        ctx.translate(-camX, -camY);
+        drawTerritoryWorld(game);
+        drawTrailsWorld(game);
+        ctx.restore();
+
+        // 4) postavičky
+        drawPlayers(game, shx, shy);
+
+        // 5) efekty (prstence, častice, čísla)
+        drawRingsAndParts(game, w * 0.5 + shx, h * 0.5 + shy);
+
+        // 5) farebný záblesk
+        if (flashA > 0.004) {
+          ctx.globalAlpha = Math.min(1, flashA);
+          ctx.fillStyle = flashColor;
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalAlpha = 1;
+        }
+
+        // 6) HUD (+ stmavenie okolia pri smrti človeka – pod HUD, aby HUD zostal čitateľný)
+        var showHud = !(opts && opts.hud === false);
+        if (showHud) {
+          if (!human.alive) {
+            if (deathAnim < 1) deathAnim = Math.min(1, deathAnim + (dt > 0 ? dt / 0.26 : 1));
+            var da = 0.46 * easeOutCubic(deathAnim);
+            if (da > 0.003) {
+              ctx.fillStyle = 'rgba(14,8,20,' + da.toFixed(3) + ')';
+              ctx.fillRect(0, 0, w, h);
+            }
+          } else if (deathAnim !== 0) {
+            deathAnim = 0;
+          }
+          drawHud(game, human, dt);
+        }
+      }
+
+      var api = {
+        resize: resize,
+        reset: reset,
+        event: event,
+        draw: draw
+      };
+      return api;
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===================== main.js ===================== */
+/* Paper Box – hlavná slučka, stavový automat a prepojenie modulov */
+(function (root) {
+  'use strict';
+  var PB = root.PB;
+  var util = PB.util;
+  var doc = root.document;
+
+  function $(id) { return doc.getElementById(id); }
+  function on(el, ev, fn) { if (el && el.addEventListener) el.addEventListener(ev, fn); }
+
+  var store = {
+    get: function (k, d) {
+      try { var v = root.localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; }
+    },
+    set: function (k, v) { try { root.localStorage.setItem(k, String(v)); } catch (e) {} }
+  };
+
+  var canvas = $('game');
+  var padEl = $('pad');
+  var scr = { menu: $('scr-menu'), help: $('scr-help'), pause: $('scr-pause'), roundover: $('scr-roundover') };
+  var listEl = { main: $('menu-main'), pause: $('menu-pause'), roundover: $('menu-roundover') };
+
+  // ---------- stav ----------
+  var state = 'menu';         // 'menu' | 'help' | 'playing' | 'paused' | 'roundover'
+  var overlayShown = false;   // je už zobrazený overlay konca kola?
+  var roundBestPct = 0;       // najlepšie % človeka v tomto kole
+  var recordBroken = false;   // padol v tomto kole rekord?
+  var lastRoundWon = false;   // vyhral človek posledné kolo?
+  var roundOverTimer = 0;
+  var toastTimer = 0;
+
+  // ---------- rekord (localStorage: paperbox_best = {"pct":0.63,"round":4}) ----------
+  var best = readBest();
+  function readBest() {
+    try {
+      var raw = store.get('paperbox_best', '');
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && typeof o.pct === 'number' && isFinite(o.pct) && o.pct > 0) {
+          return { pct: Math.min(1, o.pct), round: o.round || 1 };
+        }
+      }
+    } catch (e) {}
+    return { pct: 0, round: 0 };
+  }
+  function saveBest() { store.set('paperbox_best', JSON.stringify(best)); }
+
+  // ---------- moduly ----------
+  var seedBase = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff) || 1;
+  var game = PB.Core.createGame({ seed: seedBase, round: 1 });
+  var renderer = PB.Render.create(canvas);
+  var sound = PB.Sound;
+
+  function freshSeed() {
+    seedBase = (Math.imul(seedBase, 1664525) + 1013904223) & 0x7fffffff;
+    if (seedBase <= 0) seedBase = 1;
+    return seedBase;
+  }
+
+  function pctOf(i) {
+    var p = game.players[i];
+    if (!p) return 0;
+    return p.territory / (game.N * game.N);
+  }
+
+  // ---------- ponuky ----------
+  var menus = {
+    main: {
+      index: 0,
+      items: [
+        { text: function () { return 'Hrať'; },
+          activate: function () { sound.sfx('uiSelect'); startRound(1); } },
+        { text: function () { return 'Ako hrať'; },
+          activate: function () { sound.sfx('uiSelect'); openHelp(); } },
+        { text: function () { return 'Zvuk: ' + (sound.isEnabled() ? 'Zapnutý' : 'Vypnutý'); },
+          activate: function () { toggleSound(); },
+          adjust: function () { toggleSound(); } }
+      ]
+    },
+    pause: {
+      index: 0,
+      items: [
+        { text: function () { return 'Pokračovať'; },
+          activate: function () { resume(); } },
+        { text: function () { return 'Reštart kola'; },
+          activate: function () { sound.sfx('uiSelect'); startRound(game.round); } },
+        { text: function () { return 'Hlavné menu'; },
+          activate: function () { sound.sfx('uiBack'); goMenu(); } }
+      ]
+    },
+    roundover: {
+      index: 0,
+      items: [
+        { text: function () {
+            return lastRoundWon ? 'Ďalšie kolo (' + (game.round + 1) + ')' : 'Skús to znova (kolo ' + game.round + ')';
+          },
+          activate: function () {
+            sound.sfx('uiSelect');
+            startRound(lastRoundWon ? game.round + 1 : game.round);
+          } }
+      ]
+    }
+  };
+
+  function renderMenu(which) {
+    var m = menus[which], el = listEl[which];
+    if (!el) return;
+    while (el.firstChild) el.removeChild(el.firstChild);
+    for (var i = 0; i < m.items.length; i++) {
+      var li = doc.createElement('li');
+      var txt = m.items[i].text();
+      if (i === m.index) {
+        li.className = 'sel';
+        if (m.items[i].adjust) txt = '\u2039  ' + txt + '  \u203A';
+      }
+      li.textContent = txt;
+      el.appendChild(li);
+    }
+  }
+
+  function moveMenu(which, delta) {
+    var m = menus[which];
+    var n = m.items.length;
+    if (!n) return;
+    m.index = ((m.index + delta) % n + n) % n;
+    sound.sfx('uiMove');
+    renderMenu(which);
+  }
+
+  function updateBestLabel() {
+    var el = $('menu-best');
+    if (!el) return;
+    el.textContent = best.pct > 0 ? 'REKORD: ' + util.pctText(best.pct) + '  ·  kolo ' + best.round : '';
+  }
+
+  function showScreen(name) {
+    for (var k in scr) {
+      if (Object.prototype.hasOwnProperty.call(scr, k) && scr[k]) {
+        scr[k].classList.toggle('off', k !== name);
+      }
+    }
+    syncPad();
+  }
+
+  // ---------- ovládanie virtuálnym kurzorom (TV Bro: bodka + OK = klik na pozícii kurzora) ----------
+  function syncPad() {
+    if (padEl) padEl.classList.toggle('off', state !== 'playing');
+  }
+
+  function hitPad(x, y) {
+    if (!padEl || padEl.classList.contains('off')) return null;
+    var btns = padEl.querySelectorAll('[data-pad]');
+    var padPx = Math.max(8, Math.min(root.innerWidth || 1280, root.innerHeight || 720) * 0.014);
+    for (var i = 0; i < btns.length; i++) {
+      var r = btns[i].getBoundingClientRect();
+      if (x >= r.left - padPx && x <= r.right + padPx && y >= r.top - padPx && y <= r.bottom + padPx) return btns[i];
+    }
+    return null;
+  }
+
+  function flashPad(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 150);
+  }
+
+  // klik na stranu obrazovky = smer (stred obrazovky je hráč)
+  function zoneDir(x, y) {
+    var w = root.innerWidth || 1280, h = root.innerHeight || 720;
+    var dx = (x - w / 2) / (w / 2), dy = (y - h / 2) / (h / 2);
+    if (Math.abs(dx) < 0.13 && Math.abs(dy) < 0.13) return null;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+    return dy > 0 ? 'down' : 'up';
+  }
+
+  function hitMenuItem(which, x, y) {
+    var el = listEl[which];
+    if (!el) return -1;
+    var items = el.children, padPx = 8;
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i].getBoundingClientRect();
+      if (x >= r.left - padPx && x <= r.right + padPx && y >= r.top - padPx && y <= r.bottom + padPx) return i;
+    }
+    return -1;
+  }
+
+  function toast(text) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1500);
+  }
+
+  // ---------- prechody stavov ----------
+  function goMenu() {
+    clearTimeout(roundOverTimer);
+    overlayShown = false;
+    state = 'menu';
+    sound.music(false);
+    if (PB.AI && PB.AI.reset) PB.AI.reset();
+    game.reset({ round: 1, seed: freshSeed() });
+    renderer.reset();
+    menus.main.index = 0;
+    renderMenu('main');
+    updateBestLabel();
+    showScreen('menu');
+  }
+
+  function openHelp() {
+    state = 'help';
+    showScreen('help');
+  }
+
+  function backFromHelp() {
+    sound.sfx('uiBack');
+    state = 'menu';
+    renderMenu('main');
+    showScreen('menu');
+  }
+
+  function startRound(round) {
+    round = Math.max(1, round | 0);
+    clearTimeout(roundOverTimer);
+    overlayShown = false;
+    roundBestPct = 0;
+    recordBroken = false;
+    game.reset({ round: round, seed: freshSeed() });
+    if (PB.AI && PB.AI.reset) PB.AI.reset();
+    renderer.reset();
+    state = 'playing';
+    showScreen(null);
+    sound.unlock();
+    sound.sfx('start');
+    sound.music(true);
+  }
+
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused';
+    sound.music(false);
+    sound.sfx('pause');
+    var pk = $('pause-kicker');
+    if (pk) pk.textContent = 'KOLO ' + game.round + '  ·  ' + util.pctText(pctOf(0)) + ' ÚZEMIA';
+    menus.pause.index = 0;
+    renderMenu('pause');
+    showScreen('pause');
+  }
+
+  function resume() {
+    if (state !== 'paused') return;
+    state = 'playing';
+    sound.sfx('resume');
+    sound.music(true);
+    showScreen(null);
+  }
+
+  function toggleSound() {
+    sound.unlock();
+    var enabled = sound.toggle();
+    if (state === 'playing') {
+      if (enabled) sound.music(true);
+      else sound.music(false);
+    }
+    toast('Zvuk: ' + (enabled ? 'Zapnutý' : 'Vypnutý'));
+    if (state === 'menu') renderMenu('main');
+  }
+
+  function checkRecord() {
+    var pct = pctOf(0);
+    if (pct > roundBestPct) roundBestPct = pct;
+    if (pct > best.pct + 1e-9) {
+      best = { pct: pct, round: game.round };
+      recordBroken = true;
+      saveBest();
+    }
+  }
+
+  function onRoundWin(ev) {
+    state = 'roundover';
+    overlayShown = false;
+    syncPad();
+    sound.music(false);
+    checkRecord();
+    var winner = game.players[ev.playerId - 1];
+    var humanWon = ev.playerId === 1;
+    lastRoundWon = humanWon;
+    var hpct = pctOf(0);
+    var wasRecord = recordBroken;
+    roundOverTimer = setTimeout(function () {
+      if (state !== 'roundover') return;
+      overlayShown = true;
+      var kk = $('ro-kicker'), tt = $('ro-title'), ss = $('ro-sub'), rc = $('ro-card'), rr = $('ro-record');
+      if (kk) kk.textContent = 'KONIEC KOLA ' + game.round;
+      if (tt) tt.textContent = humanWon ? 'VÍŤAZSTVO!' : (winner ? winner.name.toUpperCase() + ' VYHRAL' : 'KONIEC HRY');
+      if (ss) {
+        ss.textContent = humanWon
+          ? 'Zabral si ' + util.pctText(ev.pct) + ' mapy. Skvelá práca!'
+          : util.pctText(ev.pct) + ' mapy zabral ' + (winner ? winner.name : '?') + '. Ty si mal ' + util.pctText(hpct) + '. Skús to znova!';
+      }
+      if (rc) rc.className = 'card card-narrow ' + (humanWon ? 'win' : 'lose');
+      if (rr) {
+        rr.classList.toggle('off', !wasRecord);
+        rr.textContent = 'NOVÝ REKORD: ' + util.pctText(best.pct);
+      }
+      menus.roundover.index = 0;
+      renderMenu('roundover');
+      showScreen('roundover');
+    }, 1100);
+  }
+
+  // ---------- vstup ----------
+  on(root, 'keydown', function (e) {
+    if (e && (e.ctrlKey || e.metaKey || e.altKey)) return;
+    sound.unlock();
+  });
+
+  var input = PB.Input.create({
+    onDir: function (dir) {
+      if (state === 'playing') {
+        game.setDirection(game.players[0], dir);
+        return;
+      }
+      if (state === 'menu') {
+        if (dir === 'up') moveMenu('main', -1);
+        else if (dir === 'down') moveMenu('main', 1);
+        else {
+          var it = menus.main.items[menus.main.index];
+          if (it && it.adjust) it.adjust(dir);
+        }
+        return;
+      }
+      if (state === 'paused') {
+        if (dir === 'up') moveMenu('pause', -1);
+        else if (dir === 'down') moveMenu('pause', 1);
+      }
+    },
+    onConfirm: function (x, y) {
+      sound.unlock();
+      var hasPos = typeof x === 'number' && typeof y === 'number';
+      if (state === 'playing') {
+        if (hasPos) {
+          var btn = hitPad(x, y);
+          if (btn) {
+            flashPad(btn);
+            var pk = btn.getAttribute('data-pad');
+            if (pk === 'pause') { pause(); return; }
+            game.setDirection(game.players[0], pk);
+            return;
+          }
+          var zd = zoneDir(x, y);
+          if (zd) game.setDirection(game.players[0], zd);
+          return; // klik na ploche hry nikdy nezapauzuje (na to je tlačidlo PAUZA alebo klávesa P / OK z klávesnice)
+        }
+        pause();
+        return;
+      }
+      if (state === 'menu') {
+        if (hasPos) {
+          var mi = hitMenuItem('main', x, y);
+          if (mi >= 0) { menus.main.index = mi; renderMenu('main'); }
+        }
+        var it = menus.main.items[menus.main.index];
+        if (it) it.activate();
+        return;
+      }
+      if (state === 'help') { backFromHelp(); return; }
+      if (state === 'paused') {
+        if (hasPos) {
+          var pi = hitMenuItem('pause', x, y);
+          if (pi >= 0) { menus.pause.index = pi; renderMenu('pause'); }
+        }
+        var itp = menus.pause.items[menus.pause.index];
+        if (itp) itp.activate();
+        return;
+      }
+      if (state === 'roundover') {
+        if (!overlayShown) return;
+        if (hasPos) {
+          var ri = hitMenuItem('roundover', x, y);
+          if (ri >= 0) { menus.roundover.index = ri; renderMenu('roundover'); }
+        }
+        var it2 = menus.roundover.items[0];
+        if (it2) it2.activate();
+      }
+    },
+    onPause: function () {
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+      else if (state === 'help') backFromHelp();
+    },
+    onMute: function () { toggleSound(); },
+    onRestart: function () {
+      if (state === 'paused') {
+        sound.unlock();
+        sound.sfx('uiSelect');
+        startRound(game.round);
+      }
+    }
+  });
+
+  // ---------- automatická pauza pri strate fokusu ----------
+  function autoPause() { if (state === 'playing') pause(); }
+  on(root, 'blur', autoPause);
+  on(doc, 'visibilitychange', function () { if (doc.hidden) autoPause(); });
+  on(root, 'resize', function () { renderer.resize(); });
+
+  // ---------- hlavná slučka ----------
+  var last = 0;
+  function frame(now) {
+    root.requestAnimationFrame(frame);
+    if (!last) last = now;
+    var dt = (now - last) / 1000;
+    last = now;
+    if (!(dt > 0)) dt = 0;
+    if (dt > 0.05) dt = 0.05;
+
+    if (state === 'playing') {
+      if (PB.AI && PB.AI.update) PB.AI.update(game, dt);
+      game.update(dt);
+      var evs = game.drainEvents();
+      for (var i = 0; i < evs.length; i++) {
+        var ev = evs[i];
+        renderer.event(ev);
+        sound.handleEvent(ev, 1);
+        if (ev.type === 'capture' && ev.playerId === 1) checkRecord();
+        else if (ev.type === 'roundwin') onRoundWin(ev);
+      }
+    }
+
+    var hud = state !== 'menu' && state !== 'help';
+    renderer.draw(game, state === 'paused' ? 0 : dt, { hud: hud });
+  }
+
+  // ---------- štart ----------
+  renderer.resize();
+  if (PB.AI && PB.AI.reset) PB.AI.reset();
+  renderer.reset();
+  menus.main.index = 0;
+  renderMenu('main');
+  updateBestLabel();
+  showScreen('menu');
+  state = 'menu';
+  // ladiace okno pre vývojárov (napr. Playwright): len na čítanie
+  PB.debug = {
+    game: game,
+    renderer: renderer,
+    sound: sound,
+    input: input,
+    state: function () { return state; },
+    overlayShown: function () { return overlayShown; },
+    best: function () { return best; }
+  };
+  root.requestAnimationFrame(frame);
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+</body>
+</html>
