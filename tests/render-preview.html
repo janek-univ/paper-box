@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Box – render preview</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #f4f1ea; }
+  #c { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<!-- core.js je voliteľný (píše ho iný agent); ak chýba alebo zlyhá, použije sa mock -->
+<script src="../src/config.js"></script>
+<script src="../src/core.js" onerror="window.__noCore = true;"></script>
+<script src="../src/render.js"></script>
+<script>
+/* Náhľad renderera pre ladenie vzhľadu.
+ * Parametre: ?scene=start|trails|big|dead|win|live  &manual=1 (bez rAF, riadené z Playwrightu)
+ * Klávesy 1..6 prepínajú scény. window.PBPreview je ladiace API.
+ */
+(function () {
+  'use strict';
+  var PB = window.PB;
+  var params = new URLSearchParams(window.location.search);
+  var manual = params.get('manual') === '1';
+  var initialScene = params.get('scene') || 'start';
+
+  var canvas = document.getElementById('c');
+  var renderer = PB.Render.create(canvas);
+  renderer.resize();
+  window.addEventListener('resize', function () { renderer.resize(); });
+
+  // ============================================================
+  //  MOCK HRY (presne podľa DESIGN.md sekcie 3)
+  // ============================================================
+  var N0 = 120;
+
+  function wrapI(v, n) { v = v % n; return v < 0 ? v + n : v; }
+  function cellIdx(N, x, y) { return wrapI(y, N) * N + wrapI(x, N); }
+
+  function makeGame(opts) {
+    opts = opts || {};
+    var N = opts.N || N0;
+    var round = opts.round || 1;
+    var botCount = opts.botCount == null ? 7 : opts.botCount;
+    var C = PB.CONFIG;
+    var target = opts.targetPct != null ? opts.targetPct : Math.min(C.TARGET_PCT + (round - 1) * C.TARGET_PCT_PER_ROUND, C.TARGET_PCT_MAX);
+    var g = {
+      N: N,
+      options: { seed: 1, round: round, size: N, botCount: botCount, targetPct: target, botSpeed: 8, humanSpeed: 9.2 },
+      round: round, state: 'playing', winnerId: 0, elapsed: opts.elapsed || 0,
+      players: [], grid: new Uint8Array(N * N), trailOwner: new Uint8Array(N * N), gridVersion: 1
+    };
+    g.players.push({
+      id: 1, name: 'Ty', color: C.COLORS.HUMAN, isBot: false, speed: C.HUMAN_SPEED * 0.95,
+      x: 0, y: 0, dir: 'right', dirQueue: [], alive: true, respawnTimer: 0, territory: 0,
+      trail: [], trailStartX: 0, trailStartY: 0, curCell: 0, kills: opts.kills || 0, deaths: opts.deaths || 0
+    });
+    for (var i = 0; i < botCount; i++) {
+      g.players.push({
+        id: i + 2, name: C.BOT_NAMES[i % C.BOT_NAMES.length], color: C.COLORS.BOTS[i % C.COLORS.BOTS.length],
+        isBot: true, speed: g.options.botSpeed, x: 0, y: 0, dir: 'right', dirQueue: [], alive: true, respawnTimer: 0,
+        territory: 0, trail: [], trailStartX: 0, trailStartY: 0, curCell: 0, kills: 0, deaths: 0
+      });
+    }
+    return g;
+  }
+  function playerById(g, id) {
+    for (var i = 0; i < g.players.length; i++) if (g.players[i].id === id) return g.players[i];
+    return null;
+  }
+  // obdĺžnik [x0, x1) x [y0, y1) v bunkách (s wraparoundom)
+  function paintRect(g, id, x0, y0, x1, y1) {
+    var N = g.N;
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) g.grid[cellIdx(N, x, y)] = id;
+  }
+  function paintDisc(g, id, cx, cy, r) {
+    var N = g.N, r2 = r * r;
+    for (var y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
+      for (var x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+        var dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        if (dx * dx + dy * dy <= r2) g.grid[cellIdx(N, x, y)] = id;
+      }
+    }
+  }
+  // obdĺžnik s odrezanými rohmi (cut = veľkosť skosenia v bunkách)
+  function paintRoundCells(g, id, x0, y0, w, h, cut) {
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var dx = Math.min(x, w - 1 - x), dy = Math.min(y, h - 1 - y);
+      if (dx + dy < cut) continue;
+      g.grid[cellIdx(g.N, x0 + x, y0 + y)] = id;
+    }
+  }
+  function blob(g, pid, tx, ty, w, h, dir) {
+    var p = playerById(g, pid);
+    paintRect(g, pid, tx, ty, tx + w, ty + h);
+    p.x = tx + w / 2; p.y = ty + h / 2; p.dir = dir || p.dir;
+    return p;
+  }
+  function countTerritories(g) {
+    var N = g.N, grid = g.grid, counts = [], i;
+    for (i = 0; i < g.players.length; i++) counts[g.players[i].id] = 0;
+    for (i = 0; i < grid.length; i++) { var id = grid[i]; if (id && counts[id] != null) counts[id]++; }
+    for (i = 0; i < g.players.length; i++) {
+      var p = g.players[i];
+      p.territory = counts[p.id] || 0;
+      p.curCell = cellIdx(N, Math.floor(p.x), Math.floor(p.y));
+    }
+  }
+  // stopa pozdĺž osovo zarovnaných waypointov (postupne rozbaľuje wrap)
+  function addTrail(g, p, startX, startY, waypoints) {
+    var N = g.N, trail = [], lastCell = -1;
+    function visit(x, y) {
+      var idx = cellIdx(N, Math.floor(x), Math.floor(y));
+      if (idx !== lastCell) {
+        if (trail.indexOf(idx) === -1) { trail.push(idx); g.trailOwner[idx] = p.id; }
+        lastCell = idx;
+      }
+    }
+    var pts = [[startX, startY]];
+    for (var i = 0; i < waypoints.length; i++) {
+      var prev = pts[pts.length - 1], raw = waypoints[i];
+      pts.push([prev[0] + PB.util.wrapDelta(raw[0] - prev[0], N), prev[1] + PB.util.wrapDelta(raw[1] - prev[1], N)]);
+    }
+    for (var s = 1; s < pts.length; s++) {
+      var ax = pts[s - 1][0], ay = pts[s - 1][1], bx = pts[s][0], by = pts[s][1];
+      var dist = Math.abs(bx - ax) + Math.abs(by - ay);
+      var steps = Math.max(1, Math.ceil(dist / 0.08));
+      for (var k = 1; k <= steps; k++) { var tt = k / steps; visit(ax + (bx - ax) * tt, ay + (by - ay) * tt); }
+    }
+    var end = pts[pts.length - 1];
+    p.trail = trail; p.trailStartX = startX; p.trailStartY = startY;
+    p.x = PB.util.wrap(end[0], N); p.y = PB.util.wrap(end[1], N);
+    if (pts.length > 1) {
+      var a = pts[pts.length - 2], b = pts[pts.length - 1];
+      var dx = b[0] - a[0], dy = b[1] - a[1];
+      if (Math.abs(dx) >= Math.abs(dy)) p.dir = dx >= 0 ? 'right' : 'left';
+      else p.dir = dy >= 0 ? 'down' : 'up';
+    }
+  }
+
+  // ============================================================
+  //  SCÉNY
+  // ============================================================
+  var builders = {};
+
+  builders.start = function () {
+    var g = makeGame({ round: 1, botCount: 7, elapsed: 2.3 });
+    blob(g, 1, 58, 58, 5, 5, 'right');
+    blob(g, 2, 36, 49, 6, 5, 'up');
+    blob(g, 3, 76, 43, 5, 5, 'left');
+    blob(g, 4, 70, 70, 5, 6, 'up');
+    blob(g, 5, 46, 71, 4, 4, 'left');
+    blob(g, 6, 86, 60, 6, 4, 'down');
+    blob(g, 7, 27, 57, 5, 5, 'right');
+    blob(g, 8, 104, 22, 4, 5, 'down');
+    countTerritories(g);
+    return {
+      game: g, hud: true, queue: [],
+      tick: function (gm, dt) { gm.elapsed += dt; }
+    };
+  };
+
+  builders.trails = function () {
+    var g = makeGame({ round: 1, botCount: 7, elapsed: 12.0 });
+    // človek pri okraji mapy (wrap vidno v zábere)
+    blob(g, 1, 1, 58, 5, 5, 'right');
+    addTrail(g, playerById(g, 1), 3.5, 57.9, [[3.5, 49.5], [18.5, 49.5], [18.5, 57.5], [12.6, 57.5]]);
+    playerById(g, 1).kills = 2;
+
+    blob(g, 2, 10, 36, 6, 5, 'down');
+    addTrail(g, playerById(g, 2), 16.0, 38.5, [[22.5, 38.5], [22.5, 55.5], [30.0, 55.5]]);
+
+    blob(g, 3, 108, 62, 5, 5, 'right');
+    addTrail(g, playerById(g, 3), 113.0, 64.5, [[122.5, 64.5], [122.5, 71.5]]);
+
+    blob(g, 4, 30, 40, 5, 5, 'down');
+    addTrail(g, playerById(g, 4), 32.5, 45.0, [[32.5, 51.5], [40.5, 51.5]]);
+
+    blob(g, 5, 36, 62, 4, 4, 'up');
+    blob(g, 6, 114, 74, 6, 5, 'left');
+    blob(g, 7, 60, 50, 5, 5, 'left');
+    blob(g, 8, 40, 82, 4, 5, 'up');
+    countTerritories(g);
+    var area = g.N * g.N;
+    return {
+      game: g, hud: true,
+      queue: [
+        { t: 0.05, ev: { type: 'capture', playerId: 1, gained: 317, pct: playerById(g, 1).territory / area, x: 12.6, y: 57.5 } },
+        { t: 0.12, ev: { type: 'capture', playerId: 2, gained: 96, pct: playerById(g, 2).territory / area, x: 22.5, y: 48.0 } }
+      ],
+      tick: function (gm, dt) { gm.elapsed += dt; }
+    };
+  };
+
+  builders.big = function () {
+    var g = makeGame({ round: 3, botCount: 9, elapsed: 96.0 });
+    // 1) územia botov (kreslia sa prvé, človek ich čiastočne prekryje)
+    paintRect(g, 2, 86, 18, 108, 44);     // Blesk (blue) – pravý horný roh v zábere
+    paintRect(g, 3, 2, 4, 16, 24);        // Líška
+    paintRect(g, 4, 4, 96, 20, 114);      // Pixel
+    paintRect(g, 5, 106, 70, 120, 92);    // Kubo
+    paintRect(g, 6, 82, 48, 102, 66);     // Mika (cyan) – pravý okraj v zábere
+    paintRect(g, 7, 12, 74, 28, 94);      // Rex (orange) – ľavý dolný roh v zábere
+    paintRect(g, 8, 50, 2, 64, 16);       // Nika
+    paintRect(g, 9, 100, 4, 118, 18);     // Bobo
+    paintRect(g, 10, 30, 104, 48, 118);   // Zorka
+    // 2) územie človeka (veľký organický masív)
+    paintRect(g, 1, 30, 38, 80, 80);
+    paintRect(g, 1, 26, 46, 84, 72);
+    paintRect(g, 1, 14, 38, 30, 68);
+    paintRect(g, 1, 34, 24, 68, 38);
+    paintRect(g, 1, 36, 80, 74, 94);
+    paintRect(g, 1, 84, 62, 94, 78);
+    paintRect(g, 1, 60, 18, 86, 30);
+    paintRect(g, 1, 12, 26, 28, 38);
+    paintRect(g, 1, 78, 80, 104, 94);
+    paintRect(g, 1, 4, 70, 12, 90);
+    paintDisc(g, 1, 64, 88, 12);
+    paintRect(g, 1, 100, 42, 114, 62);
+    paintRect(g, 1, 20, 96, 40, 112);
+    paintRect(g, 1, 2, 20, 14, 46);
+    paintRect(g, 1, 74, 36, 92, 44);
+    paintDisc(g, 1, 44, 32, 8);
+    // 3) neutrálne „jazerá“ v území
+    paintRoundCells(g, 0, 40, 47, 11, 9, 2);
+    paintRoundCells(g, 0, 62, 60, 10, 8, 2);
+    paintRoundCells(g, 0, 48, 82, 6, 6, 1);
+    // 4) pozície a stopy hráčov
+    var h = playerById(g, 1);
+    h.x = 56.5; h.y = 57.5; h.dir = 'right'; h.kills = 3;
+    playerById(g, 2).x = 96; playerById(g, 2).y = 30; playerById(g, 2).dir = 'down';
+    playerById(g, 3).x = 8; playerById(g, 3).y = 14; playerById(g, 3).dir = 'right';
+    playerById(g, 4).x = 10; playerById(g, 4).y = 104; playerById(g, 4).dir = 'up';
+    playerById(g, 5).x = 112; playerById(g, 5).y = 80; playerById(g, 5).dir = 'left';
+    playerById(g, 6).x = 92; playerById(g, 6).y = 54; playerById(g, 6).dir = 'down';
+    playerById(g, 8).x = 56; playerById(g, 8).y = 8; playerById(g, 8).dir = 'down';
+    playerById(g, 9).x = 108; playerById(g, 9).y = 10; playerById(g, 9).dir = 'left';
+    playerById(g, 10).x = 38; playerById(g, 10).y = 110; playerById(g, 10).dir = 'up';
+    // mika (bot 6, cyan): stopa z jeho územia do územia človeka
+    addTrail(g, playerById(g, 6), 92.0, 65.8, [[92.0, 74.5], [86.0, 74.5]]);
+    // rex (bot 7, orange): stopa z jeho územia smerom dovnútra územia človeka
+    addTrail(g, playerById(g, 7), 24.0, 73.9, [[24.0, 68.5], [32.5, 68.5]]);
+    // blesk (bot 2, blue): stopa z jeho územia k hranici územia človeka
+    addTrail(g, playerById(g, 2), 96.0, 44.0, [[96.0, 52.5], [84.0, 52.5]]);
+    countTerritories(g);
+    var area = g.N * g.N;
+    return {
+      game: g, hud: true,
+      queue: [
+        { t: 0.06, ev: { type: 'capture', playerId: 1, gained: 1068, pct: playerById(g, 1).territory / area, x: 56.5, y: 57.5 } },
+        { t: 0.14, ev: { type: 'capture', playerId: 3, gained: 184, pct: playerById(g, 3).territory / area, x: 8.0, y: 14.0 } },
+        { t: 0.20, ev: { type: 'capture', playerId: 6, gained: 150, pct: playerById(g, 6).territory / area, x: 92.0, y: 54.0 } }
+      ],
+      tick: function (gm, dt) { gm.elapsed += dt; }
+    };
+  };
+
+  builders.dead = function () {
+    var g = makeGame({ round: 2, botCount: 8, elapsed: 38.7, deaths: 2 });
+    var h = playerById(g, 1);
+    h.alive = false; h.respawnTimer = 1.5; h.x = 60.5; h.y = 56.5; h.dir = 'left'; h.territory = 0; h.trail = [];
+    paintRect(g, 2, 66, 44, 88, 64);
+    paintRect(g, 2, 74, 56, 94, 72);
+    paintRect(g, 3, 36, 42, 54, 58);
+    paintRect(g, 3, 42, 58, 50, 66);
+    paintRect(g, 4, 70, 26, 90, 40);
+    paintRect(g, 5, 26, 62, 42, 80);
+    paintRect(g, 6, 88, 72, 104, 86);
+    paintRect(g, 7, 10, 30, 26, 50);
+    paintRect(g, 8, 96, 20, 114, 40);
+    paintRect(g, 9, 20, 90, 30, 110);
+    playerById(g, 2).x = 70; playerById(g, 2).y = 50; playerById(g, 2).dir = 'up';
+    playerById(g, 3).x = 40; playerById(g, 3).y = 48; playerById(g, 3).dir = 'right';
+    playerById(g, 4).x = 78; playerById(g, 4).y = 32; playerById(g, 4).dir = 'down';
+    playerById(g, 5).x = 32; playerById(g, 5).y = 70; playerById(g, 5).dir = 'up';
+    playerById(g, 6).x = 94; playerById(g, 6).y = 78; playerById(g, 6).dir = 'left';
+    playerById(g, 7).x = 16; playerById(g, 7).y = 38; playerById(g, 7).dir = 'right';
+    playerById(g, 8).x = 104; playerById(g, 8).y = 28; playerById(g, 8).dir = 'down';
+    playerById(g, 9).x = 24; playerById(g, 9).y = 98; playerById(g, 9).dir = 'up';
+    // Bleskova stopa tesne vedľa miesta smrti
+    addTrail(g, playerById(g, 2), 66.0, 54.0, [[56.5, 54.0], [56.5, 60.5]]);
+    countTerritories(g);
+    playerById(g, 1).territory = 0;
+    var area = g.N * g.N;
+    return {
+      game: g, hud: true,
+      queue: [
+        { t: 0, ev: { type: 'death', playerId: 1, by: 2, cause: 'trail', x: 60.5, y: 56.5, lost: 612 } },
+        { t: 0.09, ev: { type: 'capture', playerId: 2, gained: 190, pct: playerById(g, 2).territory / area, x: 70.0, y: 50.0 } }
+      ],
+      tick: function (gm, dt) {
+        gm.elapsed += dt;
+        var hh = gm.players[0];
+        if (!hh.alive && hh.respawnTimer > 0) hh.respawnTimer = Math.max(0, hh.respawnTimer - dt);
+      }
+    };
+  };
+
+  builders.win = function () {
+    var g = makeGame({ round: 4, botCount: 9, elapsed: 187.3 });
+    g.grid.fill(1); // celá mapa človeku
+    // neutrálne more + jazerá
+    paintRect(g, 0, 96, 84, 120, 120);
+    paintRoundCells(g, 0, 36, 47, 11, 9, 2);
+    paintRoundCells(g, 0, 67, 71, 8, 6, 1);
+    // územia botov
+    paintRect(g, 2, 100, 40, 116, 56);
+    paintRect(g, 3, 78, 62, 92, 76);
+    paintRect(g, 4, 22, 58, 34, 74);
+    paintRect(g, 5, 40, 30, 56, 42);
+    paintRect(g, 6, 86, 22, 98, 34);
+    paintRect(g, 7, 8, 86, 20, 104);
+    paintRect(g, 8, 58, 100, 70, 114);
+    paintRect(g, 9, 30, 92, 46, 106);
+    paintRect(g, 10, 70, 84, 86, 98);
+    var h = playerById(g, 1);
+    h.x = 56.5; h.y = 58.5; h.dir = 'right'; h.kills = 5;
+    playerById(g, 2).x = 106; playerById(g, 2).y = 46; playerById(g, 2).dir = 'left';
+    playerById(g, 3).x = 84; playerById(g, 3).y = 66; playerById(g, 3).dir = 'left';
+    playerById(g, 4).x = 27; playerById(g, 4).y = 64; playerById(g, 4).dir = 'right';
+    playerById(g, 5).x = 46; playerById(g, 5).y = 35; playerById(g, 5).dir = 'down';
+    playerById(g, 6).x = 90; playerById(g, 6).y = 26; playerById(g, 6).dir = 'down';
+    playerById(g, 7).x = 12; playerById(g, 7).y = 94; playerById(g, 7).dir = 'up';
+    playerById(g, 8).x = 62; playerById(g, 8).y = 106; playerById(g, 8).dir = 'up';
+    playerById(g, 9).x = 36; playerById(g, 9).y = 98; playerById(g, 9).dir = 'right';
+    playerById(g, 10).x = 76; playerById(g, 10).y = 90; playerById(g, 10).dir = 'up';
+    addTrail(g, playerById(g, 3), 78.0, 66.5, [[70.5, 66.5]]);
+    addTrail(g, playerById(g, 4), 34.0, 64.5, [[41.5, 64.5]]);
+    countTerritories(g);
+    g.state = 'roundover';
+    g.winnerId = 1;
+    var area = g.N * g.N;
+    return {
+      game: g, hud: true,
+      queue: [
+        { t: 0.02, ev: { type: 'roundwin', playerId: 1, pct: h.territory / area } },
+        { t: 0.22, ev: { type: 'capture', playerId: 1, gained: 980, pct: h.territory / area, x: 56.5, y: 58.5 } }
+      ],
+      tick: function () { /* roundover: čas sa zastaví */ }
+    };
+  };
+
+  // živá simulácia s reálnym core (ak existuje)
+  builders.live = function () {
+    if (!PB.Core || !PB.Core.createGame) return null;
+    var presecs = Math.max(0, Math.min(120, parseFloat(params.get('secs') || '16')));
+    var g = PB.Core.createGame({ seed: parseInt(params.get('seed') || '4242', 10), round: 1 });
+    var rnd = PB.rng(77), turnIn = 0.4, recent = [], dirs = ['up', 'down', 'left', 'right'];
+    function stepSim(dt) {
+      turnIn -= dt;
+      if (turnIn <= 0) {
+        turnIn = 0.35 + rnd() * 0.9;
+        g.setDirection(g.players[0], dirs[Math.floor(rnd() * 4)]);
+      }
+      if (g.state === 'playing') g.update(dt);
+      var evs = g.drainEvents();
+      for (var i = 0; i < evs.length; i++) { recent.push(evs[i]); if (recent.length > 3) recent.shift(); }
+    }
+    var total = 0, sub = 1 / 60;
+    while (total < presecs) { stepSim(sub); total += sub; }
+    var queue = [];
+    for (var i = 0; i < recent.length; i++) queue.push({ t: 0.03 + i * 0.04, ev: recent[i] });
+    return {
+      game: g, hud: true, queue: queue,
+      tick: function (gm, dt) {
+        var hh = gm.players[0];
+        turnIn -= dt;
+        if (turnIn <= 0) { turnIn = 0.35 + rnd() * 0.9; gm.setDirection(hh, dirs[Math.floor(rnd() * 4)]); }
+        if (gm.state === 'playing') gm.update(dt);
+        var evs = gm.drainEvents();
+        for (var k = 0; k < evs.length; k++) renderer.event(evs[k]);
+      }
+    };
+  };
+
+  // ============================================================
+  //  RIADENIE SCÉNY
+  // ============================================================
+  var api = { renderer: renderer, game: null, scene: '', kind: '', time: 0, ready: false };
+  window.PBPreview = api;
+  var cur = null, curName = '';
+
+  function setScene(name) {
+    var kind = builders[name] ? name : 'start';
+    var built = builders[kind]();
+    if (!built && kind === 'live') { kind = 'start'; built = builders.start(); }
+    renderer.reset();
+    curName = name; cur = built;
+    cur.t = 0; cur.qi = 0;
+    api.game = cur.game; api.scene = name; api.kind = kind; api.time = 0;
+    // „prime“ – odohraj pár snímok, aby boli efektné animácie v strede
+    var primeSec = { start: 0.34, trails: 0.36, big: 0.34, dead: 0.30, win: 0.55, live: 0.20 }[kind] || 0.2;
+    stepOnce(1 / 60, primeSec); // prvá snímka (spracuje eventy s t=0)
+    var left = primeSec - 1 / 60;
+    while (left > 0.0001) { var d = Math.min(1 / 60, left); stepOnce(d); left -= d; }
+    api.time = cur.t;
+    return kind;
+  }
+
+  var lastFrame = 0;
+  function stepOnce(dt, primeTotal) {
+    // dt: sekundy; ak je zadané primeTotal, ide o dávkové predohratie
+    if (!cur) return;
+    cur.t += dt;
+    var q = cur.queue;
+    while (cur.qi < q.length && q[cur.qi].t <= cur.t + 1e-9) {
+      renderer.event(q[cur.qi].ev);
+      cur.qi++;
+    }
+    if (cur.tick) cur.tick(cur.game, dt, cur.t);
+    renderer.draw(cur.game, dt, { hud: cur.hud });
+    api.time = cur.t;
+  }
+
+  api.setScene = setScene;
+  api.step = function (dt, n) {
+    if (dt == null) dt = 1 / 60;
+    if (n == null) n = 1;
+    for (var i = 0; i < n; i++) stepOnce(dt);
+    return api.time;
+  };
+  // benchmark samotného draw() (bez ticku scény)
+  // Pozn.: headless Chromium rasterizuje canvas 2D odložene (draw() len zapíše príkazy),
+  // preto po každom draw() vynútime dokončenie rasterizácie čítaním 1 px (getImageData).
+  api.bench = function (frames, hud) {
+    frames = frames || 120;
+    if (hud == null) hud = true;
+    var g = cur.game, dt = 1 / 60, raw = [], full = [];
+    var gv0 = g.gridVersion;
+    var c2 = canvas.getContext('2d');
+    var t0 = performance.now();
+    renderer.draw(g, dt, { hud: hud });           // warm-up
+    c2.getImageData(0, 0, 1, 1);
+    var flushOnly = performance.now();
+    for (var w = 0; w < 5; w++) c2.getImageData(0, 0, 1, 1);
+    var flushCost = (performance.now() - flushOnly) / 5;
+    for (var i = 0; i < frames; i++) {
+      var a = performance.now();
+      renderer.draw(g, dt, { hud: hud });
+      var b = performance.now();
+      c2.getImageData(0, 0, 1, 1);
+      var c = performance.now();
+      raw.push(b - a);
+      full.push(c - a);
+    }
+    var total = performance.now() - t0;
+    raw.sort(function (x, y) { return x - y; });
+    full.sort(function (x, y) { return x - y; });
+    var sum = 0, rsum = 0, k;
+    for (k = 0; k < frames; k++) { sum += full[k]; rsum += raw[k]; }
+    return {
+      scene: curName, hud: hud, frames: frames,
+      avg: +(sum / frames).toFixed(3),
+      p50: +full[Math.floor(frames * 0.5)].toFixed(3),
+      p95: +full[Math.floor(frames * 0.95)].toFixed(3),
+      max: +full[frames - 1].toFixed(3),
+      rawAvg: +(rsum / frames).toFixed(3),
+      rawP95: +raw[Math.floor(frames * 0.95)].toFixed(3),
+      flushMs: +flushCost.toFixed(3),
+      wall: +(total).toFixed(1),
+      gridUnchanged: g.gridVersion === gv0
+    };
+  };
+  // prvý frame s dt=0 na čerstvom rendereri + overenie, že render nemení game
+  api.testFirstFrame = function () {
+    var cv = document.createElement('canvas');
+    cv.style.cssText = 'position:absolute;left:-9999px;top:0;width:320px;height:180px;';
+    document.body.appendChild(cv);
+    var r2 = PB.Render.create(cv);
+    r2.resize();
+    var built = builders.trails();
+    var g = built.game;
+    var before = JSON.stringify(g.players.map(function (p) { return [p.id, p.x, p.y, p.dir, p.alive, p.territory, p.trail.length, p.respawnTimer]; })) + '|' + g.gridVersion + '|' + g.elapsed + '|' + g.N;
+    r2.reset();
+    r2.event({ type: 'capture', playerId: 1, gained: 300, pct: 0.02, x: 12.6, y: 57.5 });
+    r2.event({ type: 'death', playerId: 4, by: 2, cause: 'trail', x: 38, y: 52, lost: 25 });
+    var t0 = performance.now();
+    var threw = null;
+    try { r2.draw(g, 0, { hud: true }); } catch (e) { threw = String(e && e.message || e); }
+    var ms = performance.now() - t0;
+    r2.reset();
+    try { r2.draw(g, 0, { hud: true }); } catch (e2) { threw = (threw ? threw + ' | ' : '') + String(e2 && e2.message || e2); }
+    var after = JSON.stringify(g.players.map(function (p) { return [p.id, p.x, p.y, p.dir, p.alive, p.territory, p.trail.length, p.respawnTimer]; })) + '|' + g.gridVersion + '|' + g.elapsed + '|' + g.N;
+    var nonPaper = 0, totalPx = 0;
+    try {
+      var ctx2 = cv.getContext('2d');
+      var data = ctx2.getImageData(0, 0, cv.width, cv.height).data;
+      totalPx = cv.width * cv.height;
+      for (var i = 0; i < data.length; i += 4) {
+        // papierové pozadie je svetlé a teplé (r>=g>=b); počítame výrazne farebné/tmavé pixely
+        var r = data[i], gg = data[i + 1], b = data[i + 2];
+        if (r < 200 || gg < 190 || b < 175 || (Math.max(r, gg, b) - Math.min(r, gg, b)) > 40) nonPaper++;
+      }
+    } catch (e3) { /* ignore */ }
+    document.body.removeChild(cv);
+    return {
+      ok: threw === null && nonPaper > totalPx * 0.03,
+      threw: threw, ms: +ms.toFixed(3), nonPaperPct: +(100 * nonPaper / Math.max(1, totalPx)).toFixed(2),
+      gameUnchanged: before === after, hasCore: !!(PB.Core && PB.Core.createGame)
+    };
+  };
+  api.listScenes = function () { return Object.keys(builders); };
+
+  // ============================================================
+  //  ŠTART
+  // ============================================================
+  setScene(initialScene);
+  api.ready = true;
+
+  if (manual) {
+    // bez rAF; screenshot robí Playwright cez PBPreview.step()
+  } else {
+    var last = 0;
+    var loop = function (now) {
+      window.requestAnimationFrame(loop);
+      if (!last) last = now;
+      var dt = (now - last) / 1000;
+      last = now;
+      if (!(dt > 0)) dt = 0;
+      if (dt > 0.05) dt = 0.05;
+      stepOnce(dt);
+    };
+    window.requestAnimationFrame(loop);
+    var order = ['start', 'trails', 'big', 'dead', 'win', 'live'];
+    window.addEventListener('keydown', function (e) {
+      var k = parseInt(e.key, 10);
+      if (k >= 1 && k <= order.length) setScene(order[k - 1]);
+    });
+  }
+})();
+</script>
+</body>
+</html>

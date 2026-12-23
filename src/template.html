@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ea">
+<title>Paper Box – zaber územie!</title>
+<style>
+  :root {
+    --s: min(calc(100vh / 720), calc(100vw / 1280));
+    --pink: #ff2e63;
+    --ink: #0f1530;
+    --paper: #f4f1ea;
+    --amber: #ffc233;
+    --muted: #c7cfe6;
+    --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--paper); font-family: var(--font);
+  }
+  body { position: fixed; left: 0; top: 0; right: 0; bottom: 0; }
+  #game {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    display: block; background: var(--paper); outline: none;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #ui {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    pointer-events: none; color: #fff; overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+  }
+  .screen {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(20 * var(--s));
+    background: radial-gradient(120% 95% at 50% 42%, rgba(13, 19, 42, 0.64), rgba(7, 11, 26, 0.9));
+    animation: screen-in 0.22s ease-out;
+  }
+  .screen.off { display: none; }
+  @keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ---------- logo v menu ---------- */
+  .logo { text-align: center; line-height: 0.92; transform: rotate(-2deg); margin-bottom: calc(20 * var(--s)); }
+  .logo-top {
+    font-size: calc(44 * var(--s)); font-weight: 900;
+    letter-spacing: 0.24em; text-indent: 0.24em; color: #fff;
+  }
+  .logo-box {
+    display: inline-block; margin-top: calc(8 * var(--s));
+    padding: calc(2 * var(--s)) calc(32 * var(--s)) calc(10 * var(--s));
+    font-size: calc(98 * var(--s)); font-weight: 900; letter-spacing: 0.05em; color: #fff;
+    background: linear-gradient(160deg, #ff6a90 0%, #ff2e63 45%, #dd1b52 100%);
+    border-radius: calc(20 * var(--s));
+    box-shadow: 0 calc(10 * var(--s)) 0 #b3123a, 0 calc(26 * var(--s)) calc(44 * var(--s)) rgba(0, 0, 0, 0.45);
+    transform: skewX(-6deg);
+  }
+  .logo-sub {
+    margin-top: calc(22 * var(--s)); font-size: calc(18 * var(--s)); font-weight: 800;
+    letter-spacing: 0.34em; text-indent: 0.34em; color: #ffb3c6;
+  }
+  .lead {
+    max-width: calc(780 * var(--s)); margin: 0 0 calc(24 * var(--s));
+    text-align: center; font-size: calc(19 * var(--s)); line-height: 1.45; color: #d5dcf0;
+  }
+
+  /* ---------- ponuky ---------- */
+  .menu {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; align-items: center; gap: calc(10 * var(--s));
+  }
+  .menu li {
+    position: relative; padding: calc(9 * var(--s)) calc(40 * var(--s));
+    font-size: calc(27 * var(--s)); font-weight: 800; color: #dfe5f5;
+    border-radius: 999px; border: calc(2 * var(--s)) solid transparent;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s, transform 0.12s, box-shadow 0.12s;
+  }
+  .menu li.sel {
+    background: #fff; color: var(--ink); transform: scale(1.05);
+    box-shadow: 0 calc(8 * var(--s)) calc(24 * var(--s)) rgba(0, 0, 0, 0.4);
+  }
+  .menu li.sel::before {
+    content: "\25B8"; position: absolute; left: calc(12 * var(--s));
+    color: var(--pink); font-weight: 900;
+  }
+  .best {
+    margin-top: calc(20 * var(--s)); min-height: calc(24 * var(--s));
+    font-size: calc(19 * var(--s)); font-weight: 800; letter-spacing: 0.08em; color: var(--amber);
+  }
+  .foot {
+    position: absolute; bottom: calc(20 * var(--s)); left: 0; right: 0;
+    text-align: center; font-size: calc(16 * var(--s)); color: #93a0c4; letter-spacing: 0.04em;
+  }
+
+  /* ---------- karty (pomocník, pauza, koniec kola) ---------- */
+  .card {
+    width: 100%; max-width: calc(1080 * var(--s));
+    padding: calc(26 * var(--s)) calc(42 * var(--s)) calc(26 * var(--s));
+    text-align: center;
+    background: linear-gradient(180deg, rgba(22, 30, 66, 0.97), rgba(13, 19, 44, 0.97));
+    border: calc(1.5 * var(--s)) solid rgba(255, 255, 255, 0.14);
+    border-radius: calc(26 * var(--s));
+    box-shadow: 0 calc(24 * var(--s)) calc(60 * var(--s)) rgba(0, 0, 0, 0.5);
+  }
+  .card-narrow { max-width: calc(720 * var(--s)); }
+  .card h2 {
+    margin: 0 0 calc(8 * var(--s)); font-size: calc(54 * var(--s));
+    font-weight: 900; letter-spacing: 0.04em; line-height: 1.05;
+  }
+  .card .menu { margin-top: calc(12 * var(--s)); }
+  .card-foot { margin-top: calc(20 * var(--s)); font-size: calc(17 * var(--s)); color: #9aa6c8; }
+  .kicker {
+    font-size: calc(17 * var(--s)); font-weight: 800; letter-spacing: 0.28em;
+    text-indent: 0.28em; color: #ff8fab; margin-bottom: calc(6 * var(--s));
+  }
+
+  /* ---------- pomocník ---------- */
+  .help-grid {
+    display: grid; grid-template-columns: calc(430 * var(--s)) 1fr;
+    gap: calc(30 * var(--s)); text-align: left; margin-top: calc(16 * var(--s));
+  }
+  .help-col h3 {
+    margin: 0 0 calc(12 * var(--s)); font-size: calc(17 * var(--s));
+    letter-spacing: 0.18em; color: #ff8fab; text-transform: uppercase;
+  }
+  .keys {
+    display: grid; grid-template-columns: auto 1fr;
+    gap: calc(10 * var(--s)) calc(14 * var(--s)); align-items: center;
+    font-size: calc(17 * var(--s)); color: #d5dcf0; line-height: 1.25;
+  }
+  .key {
+    display: inline-block; background: #fff; color: var(--ink);
+    font-weight: 800; font-size: calc(15 * var(--s));
+    padding: calc(3 * var(--s)) calc(10 * var(--s)); margin: calc(1 * var(--s)) 0;
+    border-radius: calc(8 * var(--s)); box-shadow: 0 calc(3 * var(--s)) 0 #aab3cf;
+    white-space: nowrap; text-align: center;
+  }
+  .rules {
+    margin: 0; padding: 0 0 0 calc(20 * var(--s));
+    font-size: calc(17 * var(--s)); line-height: 1.42; color: #d5dcf0;
+  }
+  .rules li { margin-bottom: calc(8 * var(--s)); }
+  .rules li::marker { color: var(--pink); }
+  .rules b { color: #fff; }
+
+  /* ---------- koniec kola ---------- */
+  #ro-card.win h2 { color: var(--amber); text-shadow: 0 calc(4 * var(--s)) 0 rgba(0, 0, 0, 0.35); }
+  #ro-card.lose h2 { color: #fff; }
+  #ro-sub {
+    font-size: calc(21 * var(--s)); color: #d5dcf0;
+    margin: calc(4 * var(--s)) 0 calc(14 * var(--s)); line-height: 1.4;
+  }
+  .record {
+    display: inline-block; padding: calc(6 * var(--s)) calc(22 * var(--s));
+    border-radius: 999px; margin-bottom: calc(10 * var(--s));
+    background: linear-gradient(90deg, #ffc233, #ff9f1a); color: #3a2400;
+    font-weight: 900; font-size: calc(19 * var(--s)); letter-spacing: 0.06em;
+  }
+  .record.off { display: none; }
+
+  /* ---------- toast ---------- */
+  #toast {
+    position: absolute; left: 50%; bottom: calc(74 * var(--s));
+    transform: translate(-50%, calc(10 * var(--s)));
+    background: rgba(15, 21, 48, 0.94); color: #fff;
+    font-size: calc(21 * var(--s)); font-weight: 700;
+    padding: calc(10 * var(--s)) calc(26 * var(--s));
+    border-radius: 999px; border: calc(1 * var(--s)) solid rgba(255, 255, 255, 0.14);
+    opacity: 0; transition: opacity 0.18s, transform 0.18s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Paper Box – hra"></canvas>
+
+<div id="ui">
+  <section id="scr-menu" class="screen">
+    <div class="logo">
+      <div class="logo-top">PAPER</div>
+      <div class="logo-box">BOX</div>
+      <div class="logo-sub">ZABER ČO NAJVIAC ÚZEMIA!</div>
+    </div>
+    <p class="lead">Vyjdi zo svojho územia, obkľúč ho svojou stopou a vráť sa domov. Kto ti šliapne na stopu, príde o všetko!</p>
+    <ul class="menu" id="menu-main"></ul>
+    <div class="best" id="menu-best"></div>
+    <div class="foot">&#8593; &#8595; výber &nbsp;·&nbsp; OK potvrdenie &nbsp;·&nbsp; &#8592; &#8594; zmena</div>
+  </section>
+
+  <section id="scr-help" class="screen off">
+    <div class="card">
+      <h2>AKO HRAŤ</h2>
+      <div class="help-grid">
+        <div class="help-col">
+          <h3>Ovládanie</h3>
+          <div class="keys">
+            <div><span class="key">&#8593;</span> <span class="key">&#8595;</span> <span class="key">&#8592;</span> <span class="key">&#8594;</span></div>
+            <div>otáčanie smeru (aj W A S D)</div>
+            <div><span class="key">OK</span> <span class="key">Enter</span> <span class="key">Space</span></div>
+            <div>štart · pauza · pokračovať</div>
+            <div><span class="key">P</span> <span class="key">Esc</span></div>
+            <div>pauza / pokračovať</div>
+            <div><span class="key">R</span></div>
+            <div>reštart kola (v pauze)</div>
+            <div><span class="key">M</span></div>
+            <div>zvuk zapnúť / vypnúť</div>
+            <div><span class="key">Gamepad</span></div>
+            <div>krížik / páčka, A = OK, Start = pauza</div>
+            <div><span class="key">Myš / dotyk</span></div>
+            <div>klik / ťuknutie = OK, potiahnutie = smer</div>
+          </div>
+        </div>
+        <div class="help-col">
+          <h3>Pravidlá</h3>
+          <ul class="rules">
+            <li><b>Na svojom území si v bezpečí.</b> Keď z neho vyjdeš, ťahá sa za tebou farebná stopa.</li>
+            <li><b>Vráť sa na svoje územie</b> a stopa sa uzavrie – všetko, čo si obkľúčil, je tvoje.</li>
+            <li><b>Vlastná stopa ťa zabije.</b> Keď prejdeš po cudzej stope, zomrie jej majiteľ.</li>
+            <li><b>Smrť ťa pripraví o celé územie</b> – po chvíli sa ožiješ na novom mieste.</li>
+            <li><b>Kto prvý dosiahne cieľ</b> (70 % mapy, v ďalších kolách viac), vyhráva kolo. Každé kolo je ťažšie.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card-foot"><span class="key">OK</span> späť do menu</div>
+    </div>
+  </section>
+
+  <section id="scr-pause" class="screen off">
+    <div class="card card-narrow">
+      <div class="kicker" id="pause-kicker">KOLO 1</div>
+      <h2>PAUZA</h2>
+      <ul class="menu" id="menu-pause"></ul>
+      <div class="card-foot"><span class="key">OK</span> pokračovať &nbsp;·&nbsp; <span class="key">R</span> reštart kola</div>
+    </div>
+  </section>
+
+  <section id="scr-roundover" class="screen off">
+    <div class="card card-narrow" id="ro-card">
+      <div class="kicker" id="ro-kicker">KONIEC KOLA 1</div>
+      <h2 id="ro-title">VÍŤAZSTVO!</h2>
+      <p id="ro-sub"></p>
+      <div class="record off" id="ro-record">NOVÝ REKORD</div>
+      <ul class="menu" id="menu-roundover"></ul>
+      <div class="card-foot"><span class="key">OK</span> pokračovať</div>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+/*__BUNDLE__*/
+</script>
+</body>
+</html>
