@@ -77,11 +77,14 @@ Tento spôsob je zároveň najlepší na úpravy: zmeníš `index.html`, na boxe
 3. V X-plore nájdi `index.html` na USB a otvor ho v prehliadači (TV Bro).
    (Alebo priamo v TV Bro napíš `file:///storage/...` cestu k súboru.)
 
-### C) Cez internet (bez počítača)
+### C) Cez internet (bez počítača) – odporúčané
 
-Nahraj `index.html` napr. na **Netlify Drop** (app.netlify.com/drop – pretiahneš súbor, dostaneš URL)
-alebo na GitHub Pages / Cloudflare Pages. Potom tú URL otvor v TV Bro na boxe a pridaj si ju do záložiek.
-Výhoda: funguje vždy, aj keď je Mac vypnutý.
+Hra je už nahratá online na **https://janek-univ.github.io/paper-box/** (GitHub Pages, zdarma, HTTPS).
+Stačí túto adresu otvoriť v TV Bro na Mi Boxe a pridať si ju do záložiek – funguje vždy, aj keď je Mac vypnutý.
+Zdrojový kód je na https://github.com/janek-univ/paper-box (vetva `main`), nasadená hra vo vetve `gh-pages`.
+
+Iné možnosti bez počítača: **Netlify Drop** (app.netlify.com/drop – pretiahneš priečinok `dist/` alebo `paper-box-web.zip`),
+**Cloudflare Pages** (Upload assets) alebo GitHub Pages v inom repozitári.
 
 ### D) Natívna aplikácia (APK) – voliteľné
 
