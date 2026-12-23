@@ -161,6 +161,44 @@
   }
   .record.off { display: none; }
 
+  /* ---------- ovládací panel na obrazovke (pre TV Bro s virtuálnym kurzorom) ---------- */
+  #pad { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+  #pad.off { display: none; }
+  .pad-dpad {
+    position: absolute; left: calc(24 * var(--s)); bottom: calc(24 * var(--s));
+    width: calc(246 * var(--s)); height: calc(246 * var(--s));
+  }
+  .pad-btn {
+    position: absolute; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(15, 21, 48, 0.74); border: calc(2 * var(--s)) solid rgba(255, 255, 255, 0.3);
+    border-radius: calc(18 * var(--s)); color: #fff; font-weight: 900;
+    font-size: calc(32 * var(--s)); line-height: 1;
+    box-shadow: 0 calc(6 * var(--s)) calc(16 * var(--s)) rgba(0, 0, 0, 0.25);
+    transition: background 0.08s, transform 0.08s;
+  }
+  .pad-btn.hit { background: var(--pink); border-color: #fff; transform: scale(0.93); }
+  .pad-dpad .pad-btn { width: calc(78 * var(--s)); height: calc(78 * var(--s)); }
+  .pad-up { left: calc(84 * var(--s)); top: 0; }
+  .pad-left { left: 0; top: calc(84 * var(--s)); }
+  .pad-right { left: calc(168 * var(--s)); top: calc(84 * var(--s)); }
+  .pad-down { left: calc(84 * var(--s)); top: calc(168 * var(--s)); }
+  .pad-pause {
+    right: calc(24 * var(--s)); bottom: calc(24 * var(--s));
+    width: calc(128 * var(--s)); height: calc(78 * var(--s)); border-radius: 999px;
+  }
+  .pad-pause .pp-ico { font-size: calc(26 * var(--s)); letter-spacing: -0.04em; }
+  .pad-pause .pp-txt { margin-top: calc(3 * var(--s)); font-size: calc(13 * var(--s)); letter-spacing: 0.18em; font-weight: 800; }
+
+  /* ---------- tip v pomocníkovi ---------- */
+  .tip {
+    margin-top: calc(14 * var(--s)); padding: calc(10 * var(--s)) calc(16 * var(--s));
+    border-radius: calc(14 * var(--s)); text-align: left;
+    background: rgba(255, 46, 99, 0.15); border: calc(1 * var(--s)) solid rgba(255, 46, 99, 0.4);
+    font-size: calc(16 * var(--s)); line-height: 1.42; color: #ffe0e8;
+  }
+  .tip b { color: #fff; }
+
   /* ---------- toast ---------- */
   #toast {
     position: absolute; left: 50%; bottom: calc(74 * var(--s));
@@ -224,6 +262,7 @@
           </ul>
         </div>
       </div>
+      <div class="tip"><b>TV Bro na Mi Boxe:</b> podrž <span class="key">OK</span> a vyber ikonu <span class="key">D-pad</span> (Direct navigation) – šípky potom ovládajú hru priamo. Bez toho hýb kurzorovou bodkou a <b>klikaj</b> na šípky vľavo dole alebo na stranu obrazovky podľa smeru; pauza je tlačidlo vpravo dole.</div>
       <div class="card-foot"><span class="key">OK</span> späť do menu</div>
     </div>
   </section>
@@ -247,6 +286,18 @@
       <div class="card-foot"><span class="key">OK</span> pokračovať</div>
     </div>
   </section>
+
+  <div id="pad" class="off" aria-hidden="true">
+    <div class="pad-dpad">
+      <div class="pad-btn pad-up" data-pad="up">&#9650;</div>
+      <div class="pad-btn pad-left" data-pad="left">&#9664;</div>
+      <div class="pad-btn pad-right" data-pad="right">&#9654;</div>
+      <div class="pad-btn pad-down" data-pad="down">&#9660;</div>
+    </div>
+    <div class="pad-btn pad-pause" data-pad="pause">
+      <span class="pp-ico">&#10074;&#10074;</span><span class="pp-txt">PAUZA</span>
+    </div>
+  </div>
 
   <div id="toast"></div>
 </div>

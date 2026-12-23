@@ -168,11 +168,14 @@
     var win = root;
     var hasEvents = !!win && typeof win.addEventListener === 'function' && typeof win.removeEventListener === 'function';
 
-    function safeCall(fn, arg) {
+    function safeCall(fn, a, b) {
       if (destroyed) return;
       if (typeof fn !== 'function') return;
-      try { fn(arg); } catch (e) { /* chyba handlera nesmie zhodiť vstup */ }
+      try { fn(a, b); } catch (e) { /* chyba handlera nesmie zhodiť vstup */ }
     }
+
+    // súradnice kliknutia/ťuknutia (pre ovládanie virtuálnym kurzorom v TV prehliadači)
+    function coord(v) { return (typeof v === 'number' && isFinite(v)) ? v : undefined; }
 
     // ---- klávesnica ----
     function onKeyDown(ev) {
@@ -204,7 +207,7 @@
       if (destroyed || !ev) return;
       if (hasModifier(ev)) return;
       if (typeof ev.button === 'number' && ev.button !== 0) return;
-      safeCall(h.onConfirm);
+      safeCall(h.onConfirm, coord(ev.clientX), coord(ev.clientY));
     }
 
     // ---- dotyk (swipe > 24 px → onDir, tap < 10 px → onConfirm) ----
@@ -249,7 +252,7 @@
           var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
           safeCall(h.onDir, dir);
         } else if (d2 < TAP_MAX * TAP_MAX) {
-          safeCall(h.onConfirm);
+          safeCall(h.onConfirm, p.x, p.y);
         }
       }
       touch = null;

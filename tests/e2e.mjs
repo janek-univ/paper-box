@@ -273,6 +273,125 @@ try {
   await waitState('playing');
   const r3 = await page.evaluate(() => ({ round: PB.debug.game.round, state: PB.debug.game.state }));
   check(r3.round === 3 && r3.state === 'playing', 'odveta beží znova v kole 3');
+  // do skúšok ovládania kurzorom nasadnime čisté kolo 1 (bez closer bota, ktorý by mohol rýchlo vyhrať)
+  await page.evaluate(() => {
+    const g = PB.debug.game;
+    g.reset({ round: 1, size: 120, botCount: 7, targetPct: 0.70, botSpeed: 8.0, seed: 11 });
+    PB.AI.reset();
+    PB.debug.renderer.reset();
+  });
+  await sleep(150);
+
+  // ---------- 9. ovládanie myšou / virtuálnym kurzorom (TV Bro: bodka + OK = klik) ----------
+  async function center(sel) {
+    const b = await page.locator(sel).boundingBox();
+    if (!b) throw new Error('nemám boundingBox pre ' + sel);
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  }
+  async function clickAt(x, y, wait = 130) { await page.mouse.click(x, y); await sleep(wait); }
+  async function clickSel(sel, wait = 150) { const c = await center(sel); await clickAt(c.x, c.y, wait); }
+
+  // pauza tlačidlom na obrazovke, pokračovanie klikom na položku menu
+  check(await page.locator('#pad:not(.off)').count() === 1, 'počas hry je vidno ovládací panel (D-pad + PAUZA)');
+  await clickSel('#pad [data-pad="pause"]');
+  await waitState('paused');
+  check(await page.locator('#pad.off').count() === 1, 'klik na PAUZA tlačidlo pozastaví hru (panel sa skryje)');
+  await clickSel('#menu-pause li:nth-child(1)');
+  await waitState('playing');
+  check(true, 'klik na „Pokračovať“ v pauze obnoví hru');
+
+  // klik na šípku na obrazovke
+  const keyDir = { up: 0, down: 0, left: 0, right: 0 };
+  let padOk = false, dPad0 = '?', tPad = '?';
+  for (let attempt = 0; attempt < 6 && !padOk; attempt++) {
+    await page.waitForFunction(() => { const p = PB.debug.game.players[0]; return p.alive && p.dirQueue.length === 0 && PB.debug.state() === 'playing'; }, null, { timeout: 15000, polling: 'raf' });
+    await sleep(40);
+    const cur = await page.evaluate(() => PB.debug.game.players[0].dir);
+    dPad0 = cur; tPad = (cur === 'left' || cur === 'right') ? 'up' : 'right';
+    await clickSel('#pad [data-pad="' + tPad + '"]', 170);
+    const a = await page.evaluate(() => ({ dir: PB.debug.game.players[0].dir, alive: PB.debug.game.players[0].alive }));
+    if (a.alive) padOk = a.dir === tPad;
+  }
+  check(padOk, 'klik na šípku „' + tPad + '“ na obrazovke zmení smer (predtým ' + dPad0 + ')');
+
+  // klik na stranu obrazovky = smer
+  const zonePoint = (dir) => {
+    const w = page.viewportSize().width, h = page.viewportSize().height;
+    if (dir === 'up') return { x: w / 2, y: h * 0.18 };
+    if (dir === 'down') return { x: w / 2, y: h * 0.84 };
+    if (dir === 'left') return { x: w * 0.18, y: h / 2 };
+    return { x: w * 0.82, y: h / 2 };
+  };
+  let zoneOk = false, dZone0 = '?', tZone = '?';
+  for (let attempt = 0; attempt < 6 && !zoneOk; attempt++) {
+    await page.waitForFunction(() => { const p = PB.debug.game.players[0]; return p.alive && p.dirQueue.length === 0 && PB.debug.state() === 'playing'; }, null, { timeout: 15000, polling: 'raf' });
+    await sleep(40);
+    const cur = await page.evaluate(() => PB.debug.game.players[0].dir);
+    dZone0 = cur; tZone = (cur === 'left' || cur === 'right') ? 'up' : 'right';
+    const pt = zonePoint(tZone);
+    await clickAt(pt.x, pt.y, 170);
+    const a = await page.evaluate(() => ({ dir: PB.debug.game.players[0].dir, alive: PB.debug.game.players[0].alive }));
+    if (a.alive) zoneOk = a.dir === tZone;
+  }
+  check(zoneOk, 'klik na stranu obrazovky („' + tZone + '“) zmení smer (predtým ' + dZone0 + ')');
+
+  // menu sa dá ovládať klikaním: pauza -> Hlavné menu -> Ako hrať -> späť -> Hrať
+  await clickSel('#pad [data-pad="pause"]');
+  await waitState('paused');
+  await clickSel('#menu-pause li:nth-child(3)');
+  await waitState('menu');
+  check(true, 'klik na „Hlavné menu“ v pauze vráti do menu');
+  await clickSel('#menu-main li:nth-child(2)');
+  await page.waitForFunction(() => PB.debug.state() === 'help', null, { timeout: 3000 });
+  check(true, 'klik na „Ako hrať“ otvorí pomocníka');
+  await sleep(400);
+  await clickAt(VW / 2, VH * 0.86);
+  await waitState('menu');
+  check(true, 'klik kdekoľvek v pomocníkovi vráti do menu');
+  await clickSel('#menu-main li:nth-child(1)');
+  await waitState('playing');
+  check(true, 'klik na „Hrať“ spustí hru');
+  check(await page.locator('#pad:not(.off)').count() === 1, 'ovládací panel je znova vidno');
+
+  // ---------- 10. dotykový režim (TV Bro „finger“ – syntetické dotykové udalosti) ----------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true });
+    const tp = await ctx.newPage();
+    const terr = [];
+    tp.on('pageerror', (e) => terr.push('pageerror: ' + e.message));
+    await tp.goto(url, { waitUntil: 'load' });
+    await tp.waitForFunction(() => window.PB && PB.debug && PB.debug.state() === 'menu', null, { timeout: 8000 });
+    await sleep(300);
+    const tcenter = async (sel) => { const b = await tp.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    let c = await tcenter('#menu-main li:nth-child(1)');
+    await tp.touchscreen.tap(c.x, c.y);
+    await tp.waitForFunction(() => PB.debug.state() === 'playing', null, { timeout: 5000 });
+    check(true, 'dotyk: ťuknutie na „Hrať“ spustí hru');
+    let tOk = false;
+    for (let attempt = 0; attempt < 6 && !tOk; attempt++) {
+      await tp.waitForFunction(() => { const p = PB.debug.game.players[0]; return p.alive && p.dirQueue.length === 0 && PB.debug.state() === 'playing'; }, null, { timeout: 15000, polling: 'raf' });
+      await sleep(40);
+      const cur = await tp.evaluate(() => PB.debug.game.players[0].dir);
+      const target = (cur === 'left' || cur === 'right') ? 'up' : 'right';
+      c = await tcenter('#pad [data-pad="' + target + '"]');
+      await tp.touchscreen.tap(c.x, c.y);
+      await sleep(180);
+      const a = await tp.evaluate(() => ({ dir: PB.debug.game.players[0].dir, alive: PB.debug.game.players[0].alive }));
+      if (a.alive) tOk = a.dir === target;
+    }
+    check(tOk, 'dotyk: ťuknutie na šípku na obrazovke zmení smer');
+    // dotyk: pauza tlačidlom a návrat klikom na položku
+    c = await tcenter('#pad [data-pad="pause"]');
+    await tp.touchscreen.tap(c.x, c.y);
+    await tp.waitForFunction(() => PB.debug.state() === 'paused', null, { timeout: 4000 });
+    check(true, 'dotyk: ťuknutie na PAUZA pozastaví hru');
+    c = await tcenter('#menu-pause li:nth-child(1)');
+    await tp.touchscreen.tap(c.x, c.y);
+    await tp.waitForFunction(() => PB.debug.state() === 'playing', null, { timeout: 4000 });
+    check(true, 'dotyk: ťuknutie na „Pokračovať“ obnoví hru');
+    check(terr.length === 0, 'dotyk: žiadne chyby v stránke (' + terr.length + ')' + (terr.length ? ': ' + terr.join(' | ') : ''));
+    await ctx.close();
+  }
 
   check(errors.length === 0, 'žiadne chyby v stránke (' + errors.length + ')' + (errors.length ? ': ' + errors.join(' | ') : ''));
 

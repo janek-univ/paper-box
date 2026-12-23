@@ -16,6 +16,7 @@
   };
 
   var canvas = $('game');
+  var padEl = $('pad');
   var scr = { menu: $('scr-menu'), help: $('scr-help'), pause: $('scr-pause'), roundover: $('scr-roundover') };
   var listEl = { main: $('menu-main'), pause: $('menu-pause'), roundover: $('menu-roundover') };
 
@@ -138,6 +139,48 @@
         scr[k].classList.toggle('off', k !== name);
       }
     }
+    syncPad();
+  }
+
+  // ---------- ovládanie virtuálnym kurzorom (TV Bro: bodka + OK = klik na pozícii kurzora) ----------
+  function syncPad() {
+    if (padEl) padEl.classList.toggle('off', state !== 'playing');
+  }
+
+  function hitPad(x, y) {
+    if (!padEl || padEl.classList.contains('off')) return null;
+    var btns = padEl.querySelectorAll('[data-pad]');
+    var padPx = Math.max(8, Math.min(root.innerWidth || 1280, root.innerHeight || 720) * 0.014);
+    for (var i = 0; i < btns.length; i++) {
+      var r = btns[i].getBoundingClientRect();
+      if (x >= r.left - padPx && x <= r.right + padPx && y >= r.top - padPx && y <= r.bottom + padPx) return btns[i];
+    }
+    return null;
+  }
+
+  function flashPad(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 150);
+  }
+
+  // klik na stranu obrazovky = smer (stred obrazovky je hráč)
+  function zoneDir(x, y) {
+    var w = root.innerWidth || 1280, h = root.innerHeight || 720;
+    var dx = (x - w / 2) / (w / 2), dy = (y - h / 2) / (h / 2);
+    if (Math.abs(dx) < 0.13 && Math.abs(dy) < 0.13) return null;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+    return dy > 0 ? 'down' : 'up';
+  }
+
+  function hitMenuItem(which, x, y) {
+    var el = listEl[which];
+    if (!el) return -1;
+    var items = el.children, padPx = 8;
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i].getBoundingClientRect();
+      if (x >= r.left - padPx && x <= r.right + padPx && y >= r.top - padPx && y <= r.bottom + padPx) return i;
+    }
+    return -1;
   }
 
   function toast(text) {
@@ -236,6 +279,7 @@
   function onRoundWin(ev) {
     state = 'roundover';
     overlayShown = false;
+    syncPad();
     sound.music(false);
     checkRecord();
     var winner = game.players[ev.playerId - 1];
@@ -291,22 +335,51 @@
         else if (dir === 'down') moveMenu('pause', 1);
       }
     },
-    onConfirm: function () {
+    onConfirm: function (x, y) {
       sound.unlock();
+      var hasPos = typeof x === 'number' && typeof y === 'number';
+      if (state === 'playing') {
+        if (hasPos) {
+          var btn = hitPad(x, y);
+          if (btn) {
+            flashPad(btn);
+            var pk = btn.getAttribute('data-pad');
+            if (pk === 'pause') { pause(); return; }
+            game.setDirection(game.players[0], pk);
+            return;
+          }
+          var zd = zoneDir(x, y);
+          if (zd) game.setDirection(game.players[0], zd);
+          return; // klik na ploche hry nikdy nezapauzuje (na to je tlačidlo PAUZA alebo klávesa P / OK z klávesnice)
+        }
+        pause();
+        return;
+      }
       if (state === 'menu') {
+        if (hasPos) {
+          var mi = hitMenuItem('main', x, y);
+          if (mi >= 0) { menus.main.index = mi; renderMenu('main'); }
+        }
         var it = menus.main.items[menus.main.index];
         if (it) it.activate();
         return;
       }
       if (state === 'help') { backFromHelp(); return; }
-      if (state === 'playing') { pause(); return; }
       if (state === 'paused') {
-        var pi = menus.pause.items[menus.pause.index];
-        if (pi) pi.activate();
+        if (hasPos) {
+          var pi = hitMenuItem('pause', x, y);
+          if (pi >= 0) { menus.pause.index = pi; renderMenu('pause'); }
+        }
+        var itp = menus.pause.items[menus.pause.index];
+        if (itp) itp.activate();
         return;
       }
       if (state === 'roundover') {
         if (!overlayShown) return;
+        if (hasPos) {
+          var ri = hitMenuItem('roundover', x, y);
+          if (ri >= 0) { menus.roundover.index = ri; renderMenu('roundover'); }
+        }
         var it2 = menus.roundover.items[0];
         if (it2) it2.activate();
       }

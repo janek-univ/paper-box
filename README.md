@@ -22,6 +22,20 @@ Proti tebe hrá až 9 farebných botov, ktorí robia to isté. Kto prvý dosiahn
 
 Hra sa sama pozastaví, keď TV box stratí fokus (napr. keď sa vrátiš na plochu).
 
+## Ovládanie v TV Bro (dôležité)
+
+TV Bro na Android TV predvolene ovláda stránku **kurzorovou bodkou**: šípky na diaľkovom hýbu bodkou, nie hrou
+(a preto sa v hre „objaví bodka a šípky nič nerobia“). Hra to rieši dvoma spôsobmi:
+
+1. **Direct navigation (odporúčané, najpohodlnejšie):** na stránke **podrž OK** → v ponuke vyber ikonu **D-pad**
+   (Direct navigation). Bodka zmizne a šípky, OK aj P idú priamo do hry – ovládaš ako na PC. Návrat: tlačidlo **Back**
+   (v novších verziách TV Bro si v *Nastavenia → Remote & Cursor* vieš na „Toggle direct navigation“ priradiť ľubovoľné tlačidlo).
+2. **Kurzorová bodka (bez nastavovania):** počas hry je vľavo dole **ovládací panel** (▲ ◀ ▶ ▼) a vpravo dole **PAUZA**.
+   Bodkou hoď na šípku a stlač **OK** = klik. Alebo klikni kdekoľvek na **stranu obrazovky** podľa smeru, ktorým chceš ísť
+   (stred obrazovky = hráč). Položky menu sú tiež klikateľné. Funguje aj v režime „finger“ (dotykové udalosti) aj „mouse“.
+
+Bez Direct navigation sa hrá cez klik na šípky/strany obrazovky; s Direct navigation funguje klasické ovládanie šípkami.
+
 ## Pravidlá
 
 - **Na svojom území si v bezpečí.** Keď z neho vyjdeš, ťahá sa za tebou farebná stopa.
@@ -47,6 +61,8 @@ Hra sa sama pozastaví, keď TV box stratí fokus (napr. keď sa vrátiš na plo
 - **kolo s obtiažnosťou**: čím vyššie kolo, tým viac a rýchlejších botov a vyšší cieľ
 - **rekord** (najvyššie dosiahnuté % územia) uložený v `localStorage`
 - **procedurálne zvuky a hudba** cez WebAudio (bez súborov) – zachytenie, zabitie, smrť, oživenie, fanfára, jemná hudba
+- **ovládanie pre každý režim**: šípky/WASD, gamepad, dotyk (swipe), myš a hlavne **TV Bro**: buď Direct navigation
+  (šípky priamo do hry), alebo virtuálna kurzorová bodka – na to je na obrazovke D-pad + PAUZA a klikacie zóny na stranách obrazovky
 - slovenské menu, pomocník a overlaye; škálovanie na 720p / 1080p / 4K aj iné pomery strán
 - plynulá simulácia nezávislá od FPS (podkroky), ovládanie klávesnicou, diaľkovým ovládačom (TV Bro), gamepadom, myšou aj dotykom
 

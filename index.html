@@ -161,6 +161,44 @@
   }
   .record.off { display: none; }
 
+  /* ---------- ovládací panel na obrazovke (pre TV Bro s virtuálnym kurzorom) ---------- */
+  #pad { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+  #pad.off { display: none; }
+  .pad-dpad {
+    position: absolute; left: calc(24 * var(--s)); bottom: calc(24 * var(--s));
+    width: calc(246 * var(--s)); height: calc(246 * var(--s));
+  }
+  .pad-btn {
+    position: absolute; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(15, 21, 48, 0.74); border: calc(2 * var(--s)) solid rgba(255, 255, 255, 0.3);
+    border-radius: calc(18 * var(--s)); color: #fff; font-weight: 900;
+    font-size: calc(32 * var(--s)); line-height: 1;
+    box-shadow: 0 calc(6 * var(--s)) calc(16 * var(--s)) rgba(0, 0, 0, 0.25);
+    transition: background 0.08s, transform 0.08s;
+  }
+  .pad-btn.hit { background: var(--pink); border-color: #fff; transform: scale(0.93); }
+  .pad-dpad .pad-btn { width: calc(78 * var(--s)); height: calc(78 * var(--s)); }
+  .pad-up { left: calc(84 * var(--s)); top: 0; }
+  .pad-left { left: 0; top: calc(84 * var(--s)); }
+  .pad-right { left: calc(168 * var(--s)); top: calc(84 * var(--s)); }
+  .pad-down { left: calc(84 * var(--s)); top: calc(168 * var(--s)); }
+  .pad-pause {
+    right: calc(24 * var(--s)); bottom: calc(24 * var(--s));
+    width: calc(128 * var(--s)); height: calc(78 * var(--s)); border-radius: 999px;
+  }
+  .pad-pause .pp-ico { font-size: calc(26 * var(--s)); letter-spacing: -0.04em; }
+  .pad-pause .pp-txt { margin-top: calc(3 * var(--s)); font-size: calc(13 * var(--s)); letter-spacing: 0.18em; font-weight: 800; }
+
+  /* ---------- tip v pomocníkovi ---------- */
+  .tip {
+    margin-top: calc(14 * var(--s)); padding: calc(10 * var(--s)) calc(16 * var(--s));
+    border-radius: calc(14 * var(--s)); text-align: left;
+    background: rgba(255, 46, 99, 0.15); border: calc(1 * var(--s)) solid rgba(255, 46, 99, 0.4);
+    font-size: calc(16 * var(--s)); line-height: 1.42; color: #ffe0e8;
+  }
+  .tip b { color: #fff; }
+
   /* ---------- toast ---------- */
   #toast {
     position: absolute; left: 50%; bottom: calc(74 * var(--s));
@@ -224,6 +262,7 @@
           </ul>
         </div>
       </div>
+      <div class="tip"><b>TV Bro na Mi Boxe:</b> podrž <span class="key">OK</span> a vyber ikonu <span class="key">D-pad</span> (Direct navigation) – šípky potom ovládajú hru priamo. Bez toho hýb kurzorovou bodkou a <b>klikaj</b> na šípky vľavo dole alebo na stranu obrazovky podľa smeru; pauza je tlačidlo vpravo dole.</div>
       <div class="card-foot"><span class="key">OK</span> späť do menu</div>
     </div>
   </section>
@@ -247,6 +286,18 @@
       <div class="card-foot"><span class="key">OK</span> pokračovať</div>
     </div>
   </section>
+
+  <div id="pad" class="off" aria-hidden="true">
+    <div class="pad-dpad">
+      <div class="pad-btn pad-up" data-pad="up">&#9650;</div>
+      <div class="pad-btn pad-left" data-pad="left">&#9664;</div>
+      <div class="pad-btn pad-right" data-pad="right">&#9654;</div>
+      <div class="pad-btn pad-down" data-pad="down">&#9660;</div>
+    </div>
+    <div class="pad-btn pad-pause" data-pad="pause">
+      <span class="pp-ico">&#10074;&#10074;</span><span class="pp-txt">PAUZA</span>
+    </div>
+  </div>
 
   <div id="toast"></div>
 </div>
@@ -2301,11 +2352,14 @@
     var win = root;
     var hasEvents = !!win && typeof win.addEventListener === 'function' && typeof win.removeEventListener === 'function';
 
-    function safeCall(fn, arg) {
+    function safeCall(fn, a, b) {
       if (destroyed) return;
       if (typeof fn !== 'function') return;
-      try { fn(arg); } catch (e) { /* chyba handlera nesmie zhodiť vstup */ }
+      try { fn(a, b); } catch (e) { /* chyba handlera nesmie zhodiť vstup */ }
     }
+
+    // súradnice kliknutia/ťuknutia (pre ovládanie virtuálnym kurzorom v TV prehliadači)
+    function coord(v) { return (typeof v === 'number' && isFinite(v)) ? v : undefined; }
 
     // ---- klávesnica ----
     function onKeyDown(ev) {
@@ -2337,7 +2391,7 @@
       if (destroyed || !ev) return;
       if (hasModifier(ev)) return;
       if (typeof ev.button === 'number' && ev.button !== 0) return;
-      safeCall(h.onConfirm);
+      safeCall(h.onConfirm, coord(ev.clientX), coord(ev.clientY));
     }
 
     // ---- dotyk (swipe > 24 px → onDir, tap < 10 px → onConfirm) ----
@@ -2382,7 +2436,7 @@
           var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
           safeCall(h.onDir, dir);
         } else if (d2 < TAP_MAX * TAP_MAX) {
-          safeCall(h.onConfirm);
+          safeCall(h.onConfirm, p.x, p.y);
         }
       }
       touch = null;
@@ -3811,6 +3865,7 @@
   };
 
   var canvas = $('game');
+  var padEl = $('pad');
   var scr = { menu: $('scr-menu'), help: $('scr-help'), pause: $('scr-pause'), roundover: $('scr-roundover') };
   var listEl = { main: $('menu-main'), pause: $('menu-pause'), roundover: $('menu-roundover') };
 
@@ -3933,6 +3988,48 @@
         scr[k].classList.toggle('off', k !== name);
       }
     }
+    syncPad();
+  }
+
+  // ---------- ovládanie virtuálnym kurzorom (TV Bro: bodka + OK = klik na pozícii kurzora) ----------
+  function syncPad() {
+    if (padEl) padEl.classList.toggle('off', state !== 'playing');
+  }
+
+  function hitPad(x, y) {
+    if (!padEl || padEl.classList.contains('off')) return null;
+    var btns = padEl.querySelectorAll('[data-pad]');
+    var padPx = Math.max(8, Math.min(root.innerWidth || 1280, root.innerHeight || 720) * 0.014);
+    for (var i = 0; i < btns.length; i++) {
+      var r = btns[i].getBoundingClientRect();
+      if (x >= r.left - padPx && x <= r.right + padPx && y >= r.top - padPx && y <= r.bottom + padPx) return btns[i];
+    }
+    return null;
+  }
+
+  function flashPad(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 150);
+  }
+
+  // klik na stranu obrazovky = smer (stred obrazovky je hráč)
+  function zoneDir(x, y) {
+    var w = root.innerWidth || 1280, h = root.innerHeight || 720;
+    var dx = (x - w / 2) / (w / 2), dy = (y - h / 2) / (h / 2);
+    if (Math.abs(dx) < 0.13 && Math.abs(dy) < 0.13) return null;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+    return dy > 0 ? 'down' : 'up';
+  }
+
+  function hitMenuItem(which, x, y) {
+    var el = listEl[which];
+    if (!el) return -1;
+    var items = el.children, padPx = 8;
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i].getBoundingClientRect();
+      if (x >= r.left - padPx && x <= r.right + padPx && y >= r.top - padPx && y <= r.bottom + padPx) return i;
+    }
+    return -1;
   }
 
   function toast(text) {
@@ -4031,6 +4128,7 @@
   function onRoundWin(ev) {
     state = 'roundover';
     overlayShown = false;
+    syncPad();
     sound.music(false);
     checkRecord();
     var winner = game.players[ev.playerId - 1];
@@ -4086,22 +4184,51 @@
         else if (dir === 'down') moveMenu('pause', 1);
       }
     },
-    onConfirm: function () {
+    onConfirm: function (x, y) {
       sound.unlock();
+      var hasPos = typeof x === 'number' && typeof y === 'number';
+      if (state === 'playing') {
+        if (hasPos) {
+          var btn = hitPad(x, y);
+          if (btn) {
+            flashPad(btn);
+            var pk = btn.getAttribute('data-pad');
+            if (pk === 'pause') { pause(); return; }
+            game.setDirection(game.players[0], pk);
+            return;
+          }
+          var zd = zoneDir(x, y);
+          if (zd) game.setDirection(game.players[0], zd);
+          return; // klik na ploche hry nikdy nezapauzuje (na to je tlačidlo PAUZA alebo klávesa P / OK z klávesnice)
+        }
+        pause();
+        return;
+      }
       if (state === 'menu') {
+        if (hasPos) {
+          var mi = hitMenuItem('main', x, y);
+          if (mi >= 0) { menus.main.index = mi; renderMenu('main'); }
+        }
         var it = menus.main.items[menus.main.index];
         if (it) it.activate();
         return;
       }
       if (state === 'help') { backFromHelp(); return; }
-      if (state === 'playing') { pause(); return; }
       if (state === 'paused') {
-        var pi = menus.pause.items[menus.pause.index];
-        if (pi) pi.activate();
+        if (hasPos) {
+          var pi = hitMenuItem('pause', x, y);
+          if (pi >= 0) { menus.pause.index = pi; renderMenu('pause'); }
+        }
+        var itp = menus.pause.items[menus.pause.index];
+        if (itp) itp.activate();
         return;
       }
       if (state === 'roundover') {
         if (!overlayShown) return;
+        if (hasPos) {
+          var ri = hitMenuItem('roundover', x, y);
+          if (ri >= 0) { menus.roundover.index = ri; renderMenu('roundover'); }
+        }
         var it2 = menus.roundover.items[0];
         if (it2) it2.activate();
       }
